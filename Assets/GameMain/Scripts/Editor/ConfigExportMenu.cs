@@ -18,6 +18,9 @@ using Debug = UnityEngine.Debug;
 /// </summary>
 public static class ConfigExportMenu
 {
+    /// <summary>一次性自动校验请求（相对工程根目录），供外部改表后回到 Editor 自动执行</summary>
+    private const string ValidateRequestRelativePath = "Temp/config_validate.request";
+
     /// <summary>导出脚本相对工程根目录的路径</summary>
     private const string BatRelativePath = "Config/Luban/gen_gameplay_json.bat";
 
@@ -140,6 +143,35 @@ public static class ConfigExportMenu
             output = $"启动导出脚本失败：{e}";
             return false;
         }
+    }
+
+    /// <summary>
+    /// 存在 Temp/config_validate.request 时，在编译与资源刷新完成后自动跑一次引用校验。
+    /// 供命令行改表后的 Editor 复核使用；成功才消费请求，失败保留到下次修复后的重编译，
+    /// 不会在原地反复刷日志。
+    /// </summary>
+    [InitializeOnLoadMethod]
+    private static void TryAutoValidate()
+    {
+        if (Application.isBatchMode) return;
+        if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+
+        string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+        string requestPath = Path.Combine(projectRoot, ValidateRequestRelativePath);
+        if (!File.Exists(requestPath)) return;
+
+        EditorApplication.delayCall += () =>
+        {
+            try
+            {
+                AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+                if (ConfigReferenceValidator.ValidateAndLog()) File.Delete(requestPath);
+            }
+            catch (Exception e)
+            {
+                UnityEngine.Debug.LogError("[ConfigExportMenu] 自动引用校验失败：" + e);
+            }
+        };
     }
 
     /// <summary>batchmode 下没有可交互窗口，弹窗会阻塞，必须跳过</summary>

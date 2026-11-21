@@ -13,7 +13,7 @@ using Luban.SimpleJSON;
 
 
 /// <summary>
-/// Boss 阶段阈值（联合主键 boss_id+phase_index，当前工程无 Boss 实例故为空表）
+/// Boss 阶段阈值（联合主键 boss_id+phase_index；boss_01 已配置 1.0 / 0.6 两阶段）
 /// </summary>
 public sealed partial class BossPhase : Luban.BeanBase
 {

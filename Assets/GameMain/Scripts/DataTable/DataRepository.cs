@@ -55,8 +55,12 @@ public static class DataRepository
     /// <summary>Boss 阶段按 boss_id 分组的缓存（首次查询时构建，按 phase_index 升序）</summary>
     private static Dictionary<string, List<BossPhase>> m_bossPhaseByBossId;
 
+    /// <summary>Boss 招式按 boss_id + phase_index 分组的缓存（首次查询时构建）</summary>
+    private static Dictionary<string, List<BossAttack>> m_bossAttacksByPhase;
+
     /// <summary>空列表常量：避免每次查询都 new 一个 List 产生 GC</summary>
     private static readonly List<BossPhase> EmptyBossPhases = new List<BossPhase>();
+    private static readonly List<BossAttack> EmptyBossAttacks = new List<BossAttack>();
 
     /// <summary>是否已成功加载全部表</summary>
     public static bool IsReady => m_state == EInitState.Ready;
@@ -81,6 +85,7 @@ public static class DataRepository
         m_tables = null;
         m_lastError = null;
         m_bossPhaseByBossId = null;
+        m_bossAttacksByPhase = null;
         ItemTable = null;
         ShopTable = null;
         ShopByKeeper = null;
@@ -136,6 +141,8 @@ public static class DataRepository
         m_state = EInitState.NotInitialized;
         m_tables = null;
         m_lastError = null;
+        m_bossPhaseByBossId = null;
+        m_bossAttacksByPhase = null;
         ItemTable = null;
         ShopTable = null;
         ShopByKeeper = null;
@@ -307,6 +314,46 @@ public static class DataRepository
         }
     }
 
+    /// <summary>
+    /// 按 boss_id + phase_index 取招式池。返回内部缓存列表，调用方只读不改。
+    /// 没有配置行时返回空列表，由选招器报出具体 Boss 与阶段，不在查询层随机兜底。
+    /// </summary>
+    public static IReadOnlyList<BossAttack> GetBossAttacks(string bossId, int phaseIndex)
+    {
+        var tables = EnsureTables("BossAttack", bossId);
+        if (tables == null) return EmptyBossAttacks;
+
+        if (m_bossAttacksByPhase == null)
+        {
+            BuildBossAttackIndex(tables.TbBossAttack.DataList);
+        }
+
+        string key = MakeBossPhaseKey(bossId, phaseIndex);
+        return m_bossAttacksByPhase.TryGetValue(key, out var list) ? list : EmptyBossAttacks;
+    }
+
+    /// <summary>把 BossAttack 按 Boss 与阶段分组；阶段内的行顺序保持 Excel 顺序</summary>
+    private static void BuildBossAttackIndex(IReadOnlyList<BossAttack> rows)
+    {
+        m_bossAttacksByPhase = new Dictionary<string, List<BossAttack>>();
+
+        foreach (var row in rows)
+        {
+            string key = MakeBossPhaseKey(row.BossId, row.PhaseIndex);
+            if (!m_bossAttacksByPhase.TryGetValue(key, out var list))
+            {
+                list = new List<BossAttack>();
+                m_bossAttacksByPhase[key] = list;
+            }
+            list.Add(row);
+        }
+    }
+
+    private static string MakeBossPhaseKey(string bossId, int phaseIndex)
+    {
+        return (bossId ?? string.Empty) + "#" + phaseIndex;
+    }
+
     /// <summary>敌人管理器全局出手排程（one 单行表）。读不到时返回 null，由调用方按 0 处理</summary>
     public static EnemyGlobal GetEnemyGlobal()
     {
@@ -476,6 +523,7 @@ public static class DataRepository
         ItemByAssetId = null;
         m_tables = null;
         m_bossPhaseByBossId = null;
+        m_bossAttacksByPhase = null;
     }
 
     // ==================== 旧公开查询入口（行为保持不变） ====================

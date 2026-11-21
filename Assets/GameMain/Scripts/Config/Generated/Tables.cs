@@ -14,7 +14,7 @@ using Luban.SimpleJSON;
 public partial class Tables
 {
     /// <summary>
-    /// Boss 阶段阈值（联合主键 boss_id+phase_index，当前工程无 Boss 实例故为空表）
+    /// Boss 阶段阈值（联合主键 boss_id+phase_index；boss_01 已配置 1.0 / 0.6 两阶段）
     /// </summary>
     public TbBossPhase TbBossPhase {get; }
     /// <summary>
@@ -65,6 +65,10 @@ public partial class Tables
     /// 法力配置（玩家/敌人共用，主键引用 Character.id）
     /// </summary>
     public TbMana TbMana {get; }
+    /// <summary>
+    /// Boss 分阶段招式池（boss_id+phase_index+attack_id 唯一；权重只影响抽招组成）
+    /// </summary>
+    public TbBossAttack TbBossAttack {get; }
 
     public Tables(System.Func<string, JSONNode> loader)
     {
@@ -81,6 +85,7 @@ public partial class Tables
         TbStamina = new TbStamina(loader("stamina"));
         TbParry = new TbParry(loader("parry"));
         TbMana = new TbMana(loader("mana"));
+        TbBossAttack = new TbBossAttack(loader("boss_attack"));
         ResolveRef();
     }
     
@@ -99,6 +104,7 @@ public partial class Tables
         TbStamina.ResolveRef(this);
         TbParry.ResolveRef(this);
         TbMana.ResolveRef(this);
+        TbBossAttack.ResolveRef(this);
     }
 }
 

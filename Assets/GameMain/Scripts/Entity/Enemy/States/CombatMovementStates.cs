@@ -24,6 +24,15 @@ public class CombatMovementStates : State<EnemyController>
     float timer = 0f;
     int circlingDir = 1;
 
+    /// <summary>Boss 抽不到当前距离招式时，下一次进入本状态必须先接近，而不是原地待机/环绕</summary>
+    private bool m_forceChaseOnce;
+
+    /// <summary>请求下一次 Enter 直接进入 Chase；只消费一次，不改变普通敌人的常态移动规则</summary>
+    public void ForceChaseOnce()
+    {
+        m_forceChaseOnce = true;
+    }
+
     public override void Enter(EnemyController owner)
     {
         enemy = owner;
@@ -33,8 +42,9 @@ public class CombatMovementStates : State<EnemyController>
 
         enemy.Animator.SetBool("combatMode", true);
 
-        // 重置内部子状态，确保每次进入时从干净状态开始
-        state = E_AICombatStates.idle;
+        // 只有 Boss 无候选招显式请求时才强制接近；普通进入仍从 idle 开始。
+        state = m_forceChaseOnce ? E_AICombatStates.Chase : E_AICombatStates.idle;
+        m_forceChaseOnce = false;
         timer = 0f;
         deadTargetTimer = 0f;
     }

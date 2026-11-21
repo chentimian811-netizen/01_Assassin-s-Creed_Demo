@@ -17,6 +17,24 @@ public class BossPhaseController : MonoBehaviour
     private void Awake()
     {
         health = GetComponent<Health>();
+        ResetToInitialPhase();
+    }
+
+    /// <summary>
+    /// 开局与重生时恢复到表中的第一个阶段。只设置内部状态，不发布阶段切换事件；
+    /// 否则第一次受伤或每次重生都会被误判成一次新的阶段演出。
+    /// </summary>
+    public void ResetToInitialPhase()
+    {
+        var phases = DataRepository.GetBossPhases(bossId);
+        if (phases == null || phases.Count == 0)
+        {
+            currentPhase = -1;
+            Debug.LogError($"[BossPhase] {name} 找不到 boss_id={bossId} 的阶段配置，Boss 将无法选招", this);
+            return;
+        }
+
+        currentPhase = phases[0].PhaseIndex;
     }
 
     private void OnEnable()

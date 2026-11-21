@@ -1,0 +1,58 @@
+[
+  {
+    "boss_id": "boss_01",
+    "phase_index": 0,
+    "attack_id": "Boss_SlashHorizontal",
+    "weight": 4,
+    "min_distance": 0,
+    "max_distance": 2.8
+  },
+  {
+    "boss_id": "boss_01",
+    "phase_index": 0,
+    "attack_id": "Boss_SlashVertical",
+    "weight": 2,
+    "min_distance": 0,
+    "max_distance": 2.8
+  },
+  {
+    "boss_id": "boss_01",
+    "phase_index": 0,
+    "attack_id": "Boss_ShieldSwing",
+    "weight": 2,
+    "min_distance": 0,
+    "max_distance": 2.4
+  },
+  {
+    "boss_id": "boss_01",
+    "phase_index": 1,
+    "attack_id": "Boss_SlashHorizontal",
+    "weight": 3,
+    "min_distance": 0,
+    "max_distance": 2.8
+  },
+  {
+    "boss_id": "boss_01",
+    "phase_index": 1,
+    "attack_id": "Boss_SlashVertical",
+    "weight": 2,
+    "min_distance": 0,
+    "max_distance": 2.8
+  },
+  {
+    "boss_id": "boss_01",
+    "phase_index": 1,
+    "attack_id": "Boss_ShieldSwing",
+    "weight": 2,
+    "min_distance": 0,
+    "max_distance": 2.4
+  },
+  {
+    "boss_id": "boss_01",
+    "phase_index": 1,
+    "attack_id": "Boss_PowerSlash",
+    "weight": 2,
+    "min_distance": 0,
+    "max_distance": 3.2
+  }
+]

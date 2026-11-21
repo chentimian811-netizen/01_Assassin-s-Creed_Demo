@@ -85,6 +85,12 @@ public class MeleeFighter : MonoBehaviour, IAttackSource, IParryTarget
 
     MeleeFighter currentTarget;
 
+    /// <summary>
+    /// 当前正在执行的招式。动画、命中窗口、伤害与弹反都读这一份，
+    /// 不能再按连段下标反推，否则外部指定 Boss 招式时会结算成另一招。
+    /// </summary>
+    private AttackData m_currentAttack;
+
     /// <summary>兼容旧读取方：内部无存储，转发到 Health</summary>
     public float Health => health != null ? health.CurrentHealth : 0f;
     public float MaxHealth => health != null ? health.MaxHealth : 0f;
@@ -95,17 +101,7 @@ public class MeleeFighter : MonoBehaviour, IAttackSource, IParryTarget
     public MeleeFighter CurrentTarget => currentTarget;
 
     // IAttackSource
-    public AttackData CurrentAttack
-    {
-        get
-        {
-            if (AttackState != E_AttackState.Impact) return null;
-            var list = ActiveAttacks;
-            if (list == null || list.Count == 0) return null;
-            int idx = Mathf.Clamp(combocount, 0, list.Count - 1);
-            return list[idx];
-        }
-    }
+    public AttackData CurrentAttack => AttackState == E_AttackState.Impact ? m_currentAttack : null;
 
     public int WeaponID => weaponID;
     public int UpgradeLevel => upgradeLevel;
@@ -122,10 +118,8 @@ public class MeleeFighter : MonoBehaviour, IAttackSource, IParryTarget
             //   保留 Windup 是为了让语义仍然成立：前摇内被打断（如以后加霸体破防）也算弹反窗口。
             if (AttackState != E_AttackState.Windup && AttackState != E_AttackState.Impact) return false;
 
-            var list = ActiveAttacks;
-            if (list == null || list.Count == 0) return true;
-            int idx = Mathf.Clamp(combocount, 0, list.Count - 1);
-            return list[idx] == null || list[idx].Parryable;
+            // 没有有效招式时保留旧语义：不因为配置缺失意外获得免弹反效果。
+            return m_currentAttack == null || m_currentAttack.Parryable;
         }
     }
 
@@ -146,19 +140,13 @@ public class MeleeFighter : MonoBehaviour, IAttackSource, IParryTarget
     /// </summary>
     public void OnParried(GameObject parrier, float staggerDuration)
     {
-        // 打断招式：协程、攻击状态、连击、命中盒一起收（口径同 CancelActionByDodge）
+        // 打断招式：协程、当前招式、攻击状态、连击、命中盒一起收。
         StopAllCoroutines();
-        AttackState = E_AttackState.idle;
-        windupStartRealtime = float.MinValue;   // 招式被打断：起手时刻作废，免得残留时间戳被当成"还在前摇"
-        inAction = false;
         // 显式清掉"正在受击"：它本来是 HitReaction 协程收尾时才复位的，
         // 而上面刚把所有协程停掉；不清会永久留在 true，
         // OnTriggerEnter 的第一道闸就会把这只敌人之后的伤害全吞掉（打不死的僵尸态）
         IsAttackingHit = false;
-        doCombo = false;
-        combocount = 0;
-        currentTarget = null;
-        DisableAllHitxboxes();
+        ClearAttackRuntimeState();
 
         // 硬直：敌人 FSM 切 GettingHit 并锁定时长（自己身上没有 EnemyController 就只做打断）
         EnemyController enemy = GetComponent<EnemyController>();
@@ -186,7 +174,7 @@ public class MeleeFighter : MonoBehaviour, IAttackSource, IParryTarget
                 if (toParrier != Vector3.zero) transform.rotation = Quaternion.LookRotation(toParrier);
             }
 
-            string stateName = ResolveHitReactionState(out int layer);
+            string stateName = ResolveParryStaggerState(out int layer);
             if (stateName != null)
             {
                 animator.CrossFade(stateName, 0.1f, layer);
@@ -223,13 +211,7 @@ public class MeleeFighter : MonoBehaviour, IAttackSource, IParryTarget
         if (!inAction || inCounter) return;
 
         StopAllCoroutines();    // 停掉 Attack 协程（此时不可能在受击/处决，入口已拦）
-        AttackState = E_AttackState.idle;
-        windupStartRealtime = float.MinValue;   // 招式被翻滚取消：起手时刻作废
-        inAction = false;
-        doCombo = false;
-        combocount = 0;
-        currentTarget = null;
-        DisableAllHitxboxes();
+        ClearAttackRuntimeState();
 
         // 战斗层（Override Layer, index 1）淡回 Empty：
         // 攻击动画在层 1 以权重 1 覆盖基础层；只停协程不回 Empty 的话，
@@ -309,11 +291,7 @@ public class MeleeFighter : MonoBehaviour, IAttackSource, IParryTarget
                 $"[MeleeFighter] {name} 的判定窗口开了 {Time.time - impactWindowStart:0.0}s 还没关，" +
                 "判定为攻击协程被打断，强制收盒并复位（否则命中盒会常开）", this);
 
-            AttackState = E_AttackState.idle;
-            inAction = false;
-            doCombo = false;
-            combocount = 0;
-            DisableAllHitxboxes();
+            ClearAttackRuntimeState();
         }
     }
 
@@ -789,60 +767,80 @@ public class MeleeFighter : MonoBehaviour, IAttackSource, IParryTarget
 
     public void ToTryAttack(MeleeFighter target = null)
     {
+        ToTryAttack(target, null);
+    }
+
+    /// <summary>
+    /// 发起攻击。move 为空时完整沿用旧的武器招式列表与连段逻辑；
+    /// 指定 move 时只执行这一招，不因 Impact/Cooldown 中的再次调用排队连段。
+    /// </summary>
+    public void ToTryAttack(MeleeFighter target, AttackData move)
+    {
         // 演出中（处决受害者 / 正在处决的玩家）不发起攻击：
         // Attack 协程第一件事就是把招式 CrossFade 到 Override Layer(1)，
         // 会把受害动画顶掉 —— 表现就是"被处决的敌人站起来反击"。
         if (inCounter) return;
 
-        // 死亡后不得再起手。
-        // Attack 协程第一件事就是把招式 CrossFade 到 Override Layer(1)，而死亡动作
-        // 【也是一次性 CrossFade 到同一层】，被盖住后不会自己回来 ——
-        // 表现就是"角色被打死了，按一下攻击键又站起来，然后卡在原地不能动"。
+        // 死亡后不得再起手，避免攻击动画顶掉同层的死亡动作。
         if (health != null && health.IsDead) return;
 
         if (!inAction)
         {
-            StartCoroutine(Attack(target));
+            StartCoroutine(Attack(target, move));
         }
-        else if (AttackState == E_AttackState.Impact || AttackState == E_AttackState.Cooldown)
+        else if (move == null && (AttackState == E_AttackState.Impact || AttackState == E_AttackState.Cooldown))
         {
             doCombo = true;
         }
     }
 
-    IEnumerator Attack(MeleeFighter target = null)
+    IEnumerator Attack(MeleeFighter target = null, AttackData move = null)
     {
         inAction = true;
-
         currentTarget = target;
         AttackState = E_AttackState.Windup;
+        m_currentAttack = null;
 
         var activeAttacks = ActiveAttacks;
-        if (activeAttacks == null || activeAttacks.Count == 0)
+        if (move == null && (activeAttacks == null || activeAttacks.Count == 0))
         {
             Debug.LogWarning("[MeleeFighter] ActiveAttacks 为空，攻击未发出（检查 WeaponConfig.attacks / 组件 attacks）");
-            inAction = false;
+            ClearAttackRuntimeState();
             yield break;
         }
 
         if (animator == null)
         {
             Debug.LogWarning("[MeleeFighter] animator 为空，攻击未发出");
-            inAction = false;
+            ClearAttackRuntimeState();
             yield break;
         }
 
-        if (combocount >= activeAttacks.Count) combocount = 0;
+        if (move != null)
+        {
+            m_currentAttack = move;
+        }
+        else
+        {
+            if (combocount >= activeAttacks.Count) combocount = 0;
+            m_currentAttack = activeAttacks[combocount];
+        }
+
+        if (m_currentAttack == null)
+        {
+            Debug.LogWarning("[MeleeFighter] 当前招式为空，攻击未发出；指定招式入口不会退回随机兜底", this);
+            ClearAttackRuntimeState();
+            yield break;
+        }
 
         // 记下起手时刻（真实时间）：弹反方靠它判断"玩家的格挡是不是看到这一刀才按的"。
-        // 放在 CrossFade 之后而不是方法开头，是为了让上面两条中止分支不留下假时间戳。
+        // 放在所有失败出口之后，避免中止分支留下假时间戳。
         windupStartRealtime = Time.unscaledTime;
-
-        animator.CrossFade(activeAttacks[combocount].AnimName, 0.2f, 1);
+        animator.CrossFade(m_currentAttack.AnimName, 0.2f, CombatLayer);
 
         yield return null;
 
-        var animState = animator.GetNextAnimatorStateInfo(1);
+        var animState = animator.GetNextAnimatorStateInfo(CombatLayer);
 
         float timer = 0f;
         float length = Mathf.Max(animState.length, 0.0001f);
@@ -854,7 +852,6 @@ public class MeleeFighter : MonoBehaviour, IAttackSource, IParryTarget
             }
 
             timer += Time.deltaTime;
-
             float normalizedTime = timer / length;
 
             if (AttackState == E_AttackState.Windup)
@@ -862,15 +859,15 @@ public class MeleeFighter : MonoBehaviour, IAttackSource, IParryTarget
                 if (inCounter)
                     break;
 
-                if (normalizedTime >= activeAttacks[combocount].ImpactStartTime)
+                if (normalizedTime >= m_currentAttack.ImpactStartTime)
                 {
                     AttackState = E_AttackState.Impact;
-                    EnableHitbox(activeAttacks[combocount]);
+                    EnableHitbox(m_currentAttack);
                 }
             }
             else if (AttackState == E_AttackState.Impact)
             {
-                if (normalizedTime >= activeAttacks[combocount].ImpactEndTime)
+                if (normalizedTime >= m_currentAttack.ImpactEndTime)
                 {
                     AttackState = E_AttackState.Cooldown;
                     DisableAllHitxboxes();
@@ -878,11 +875,11 @@ public class MeleeFighter : MonoBehaviour, IAttackSource, IParryTarget
             }
             else if (AttackState == E_AttackState.Cooldown)
             {
-                if (doCombo)
+                // 指定招式固定单招；只有旧的空 move 路径允许连段自增。
+                if (doCombo && move == null)
                 {
                     doCombo = false;
                     combocount = (combocount + 1) % activeAttacks.Count;
-
                     StartCoroutine(Attack(target));
                     yield break;
                 }
@@ -891,12 +888,24 @@ public class MeleeFighter : MonoBehaviour, IAttackSource, IParryTarget
             yield return null;
         }
 
+        ClearAttackRuntimeState();
+    }
+
+    /// <summary>
+    /// 收招的统一出口。正常结束、起手失败、弹反、翻滚取消、超时与死亡清理都走这里，
+    /// 防止某一个分支漏清当前招式、目标或命中盒。
+    /// 不修改 IsAttackingHit / inCounter：它们分别由受击与处决生命周期负责。
+    /// </summary>
+    private void ClearAttackRuntimeState()
+    {
         AttackState = E_AttackState.idle;
-        DisableAllHitxboxes();
-        combocount = 0;
+        windupStartRealtime = float.MinValue;
         inAction = false;
+        doCombo = false;
+        combocount = 0;
         currentTarget = null;
-        windupStartRealtime = float.MinValue;   // 招式结束：起手时刻作废
+        m_currentAttack = null;
+        DisableAllHitxboxes();
     }
 
     /// <summary>
@@ -961,6 +970,9 @@ public class MeleeFighter : MonoBehaviour, IAttackSource, IParryTarget
     [Tooltip("受击动画状态名。留空 = 自动在候选表里挑一个当前控制器真实存在的状态（推荐留空）")]
     [SerializeField] private string hitReactionStateName = "";
 
+    [Tooltip("弹反硬直状态名。留空 = 沿用普通受击状态；Boss 可填 Boss_ParryStagger，使用更长、更清晰的硬直动作")]
+    [SerializeField] private string m_ParryStaggerStateName = "";
+
     /// <summary>战斗层（Override Layer）索引：攻击/受击/死亡都在这层播</summary>
     const int CombatLayer = 1;
 
@@ -983,6 +995,30 @@ public class MeleeFighter : MonoBehaviour, IAttackSource, IParryTarget
         "Hit_Impact",      // 以后新增角色时的通用名
         "Impact",
     };
+
+    /// <summary>
+    /// 弹反硬直可以单独指定动作；未指定或指定状态不存在时回退到普通受击候选，
+    /// 玩家与普通敌人的默认表现保持不变。
+    /// </summary>
+    private string ResolveParryStaggerState(out int layer)
+    {
+        layer = CombatLayer;
+        if (animator != null && !string.IsNullOrEmpty(m_ParryStaggerStateName))
+        {
+            int stateHash = Animator.StringToHash(m_ParryStaggerStateName);
+            if (animator.HasState(CombatLayer, stateHash)) return m_ParryStaggerStateName;
+            if (animator.HasState(0, stateHash))
+            {
+                layer = 0;
+                return m_ParryStaggerStateName;
+            }
+
+            Debug.LogWarning($"[MeleeFighter] {name} 指定的弹反硬直状态 {m_ParryStaggerStateName} 不存在，" +
+                             "本次回退到普通受击状态", this);
+        }
+
+        return ResolveHitReactionState(out layer);
+    }
 
     /// <summary>
     /// 挑一个当前控制器上真实存在的受击状态。
@@ -1223,16 +1259,9 @@ public class MeleeFighter : MonoBehaviour, IAttackSource, IParryTarget
     public void ForceStopCombat()
     {
         StopAllCoroutines();
-
-        AttackState = E_AttackState.idle;
-        windupStartRealtime = float.MinValue;   // 强制收招：起手时刻作废
-        inAction = false;
         inCounter = false;
-        doCombo = false;
-        combocount = 0;
-        currentTarget = null;
-
-        DisableAllHitxboxes();
+        IsAttackingHit = false;
+        ClearAttackRuntimeState();
     }
 
     /// <summary>

@@ -5,6 +5,7 @@ using UnityEngine;
 public class AttackStates : State<EnemyController>
 {
     EnemyController enemy;
+    private BossAttackSelector m_bossSelector;
 
     bool isAttacking;
     Coroutine attackCoroutine; // 保存协程引用，用于退出时停止
@@ -12,6 +13,7 @@ public class AttackStates : State<EnemyController>
     public override void Enter(EnemyController owner)
     {
         enemy = owner;
+        m_bossSelector = enemy.GetComponent<BossAttackSelector>();
         enemy.NavAgent.stoppingDistance = enemy?.Config?.AttackDistance ?? 0f;
     }
 
@@ -34,12 +36,30 @@ public class AttackStates : State<EnemyController>
         if (Vector3.Distance(enemy.Target.transform.position, enemy.transform.position)
             <= (enemy.Config?.AttackDistance ?? 0f) + (enemy.Config?.AttackDistanceTolerance ?? 0f))
         {
-            attackCoroutine = StartCoroutine(Attack(Random.Range(0,enemy.Fighter.Attacks.Count + 1)));
+            if (m_bossSelector != null)
+            {
+                // Boss 只从当前阶段、当前距离的候选里抽一招。无候选绝不传 null 随机兜底。
+                if (!m_bossSelector.TrySelectAttack(enemy.Target, out AttackData selectedMove))
+                {
+                    // 外部距离闸门（3.2m）可能比某些招的上限（2.4/2.8m）宽，
+                    // 强制下一次战斗移动先接近，避免站在中间距离反复抽不到招。
+                    enemy.GetComponent<CombatMovementStates>()?.ForceChaseOnce();
+                    enemy.ChangeState(E_EnemyState.CombatMovement);
+                    return;
+                }
+
+                attackCoroutine = StartCoroutine(Attack(1, selectedMove));
+            }
+            else
+            {
+                // 普通敌人完整保留原随机连段路径。
+                attackCoroutine = StartCoroutine(Attack(Random.Range(0, enemy.Fighter.Attacks.Count + 1)));
+            }
         }
 
     }
 
-    IEnumerator Attack( int comboCount = 1)
+    IEnumerator Attack(int comboCount = 1, AttackData move = null)
     {
         isAttacking = true;
         enemy.NavAgent.updatePosition = false;
@@ -59,7 +79,7 @@ public class AttackStates : State<EnemyController>
             }
         }
 
-        enemy.Fighter.ToTryAttack(enemy.Target);
+        enemy.Fighter.ToTryAttack(enemy.Target, move);
 
 
         for(int i = 1; i < comboCount; i++)

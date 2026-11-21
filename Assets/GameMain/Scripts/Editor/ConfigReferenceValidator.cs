@@ -96,6 +96,7 @@ public static class ConfigReferenceValidator
         CheckGlobalTables(problems);
         CheckEnemyReferences(problems);
         CheckBossPhaseReferences(problems);
+        CheckBossAttackReferences(problems);
     }
 
     /// <summary>
@@ -601,6 +602,47 @@ public static class ConfigReferenceValidator
                         $"phase {list[i].PhaseIndex}={list[i].HealthThreshold}"));
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Boss 招式池：三元组唯一，Attack/BossPhase 引用必须存在，权重与距离必须可用于运行时过滤。
+    /// 距离是否真的会命中仍须 Play 校准，这里只检查配置结构，不把静态通过当成战斗验收。
+    /// </summary>
+    private static void CheckBossAttackReferences(List<Problem> problems)
+    {
+        var tables = DataRepository.ConfigTables;
+        var phaseKeys = new HashSet<string>();
+        foreach (var phase in tables.TbBossPhase.DataList)
+        {
+            phaseKeys.Add(phase.BossId + "#" + phase.PhaseIndex);
+        }
+
+        var seenMoves = new HashSet<string>();
+        foreach (var row in tables.TbBossAttack.DataList)
+        {
+            string where = $"BossAttack(boss_id={row.BossId}, phase={row.PhaseIndex}, attack_id={row.AttackId})";
+            if (string.IsNullOrEmpty(row.BossId))
+                problems.Add(Make(where, "boss_id 为空"));
+            if (string.IsNullOrEmpty(row.AttackId))
+                problems.Add(Make(where, "attack_id 为空"));
+
+            string key = row.BossId + "#" + row.PhaseIndex + "#" + row.AttackId;
+            if (!seenMoves.Add(key))
+                problems.Add(Make(where, "boss_id + phase_index + attack_id 三元组重复"));
+
+            if (!phaseKeys.Contains(row.BossId + "#" + row.PhaseIndex))
+                problems.Add(Make(where, "BossPhase 表中没有对应的 boss_id + phase_index 行"));
+
+            if (tables.TbAttack.GetOrDefault(row.AttackId) == null)
+                problems.Add(Make(where, "Attack 表缺少对应 attack_id 行"));
+
+            if (row.Weight <= 0)
+                problems.Add(Make(where, $"weight 必须大于 0，当前 {row.Weight}"));
+            if (row.MinDistance < 0f)
+                problems.Add(Make(where, $"min_distance 不能为负，当前 {row.MinDistance}"));
+            if (row.MaxDistance < row.MinDistance)
+                problems.Add(Make(where, $"距离区间倒置：min={row.MinDistance} > max={row.MaxDistance}"));
         }
     }
 

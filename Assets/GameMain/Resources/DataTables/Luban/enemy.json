@@ -25,5 +25,32 @@
     "retreat_turn_speed": 500,
     "stun_time": 0.5,
     "destroy_delay": 4
+  },
+  {
+    "id": "boss_01",
+    "fov": 180,
+    "alert_range": 25,
+    "min_separation_distance": 1.2,
+    "separation_force": 5,
+    "performance_lock_timeout": 10,
+    "patrol_speed": 2,
+    "patrol_forward_anim_speed": 0.2,
+    "arrival_distance": 0.5,
+    "combat_nav_speed": 2.6,
+    "attack_distance": 2.4,
+    "attack_distance_tolerance": 0.8,
+    "circling_speed": 20,
+    "distance_to_sand": 2.2,
+    "adjust_distance_threshold": 1,
+    "idle_time_min": 2,
+    "idle_time_max": 5,
+    "circling_time_min": 3,
+    "circling_time_max": 6,
+    "keep_attacking_dead_target_seconds": 4,
+    "backward_walk_speed": 1.5,
+    "distance_to_retreat": 3,
+    "retreat_turn_speed": 500,
+    "stun_time": 0.35,
+    "destroy_delay": 8
   }
 ]

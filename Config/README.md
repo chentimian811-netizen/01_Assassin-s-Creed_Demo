@@ -115,7 +115,8 @@ Packages/com.code-philosophy.luban/   # Luban 运行时（内嵌包，版本 v1.
 | `Parry` / `TbParry` | `map(id)` | 弹反与格挡（**未启用功能**，只是开发初始值） |
 | `Enemy` / `TbEnemy` | `map(id)` | 敌人控制器与 FSM 数值 |
 | `EnemyGlobal` / `TbEnemyGlobal` | `one` | 出手排程、初始倒计时、目标刷新周期 |
-| `BossPhase` / `TbBossPhase` | `list(boss_id+phase_index)` | Boss 阶段阈值（**当前为空表**，工程无 Boss 实例） |
+| `BossPhase` / `TbBossPhase` | `list(boss_id+phase_index)` | Boss 阶段阈值（`boss_01` 已配置 1.0 / 0.6；实例待 M1b） |
+| `BossAttack` / `TbBossAttack` | `list(boss_id+phase_index+attack_id)` | Boss 分阶段招式池：权重与水平距离过滤（M1a） |
 | `WeaponUpgrade` / `TbWeaponUpgrade` | `one` | 武器升级上限与系数 |
 | `CombatGlobal` / `TbCombatGlobal` | `one` | 兜底基础伤害、默认卡肉参数 |
 
@@ -167,7 +168,7 @@ Packages/com.code-philosophy.luban/   # Luban 运行时（内嵌包，版本 v1.
    弓没有专属动作覆盖 —— 要做持弓姿态需要单独建一个 AnimatorOverrideController。
 2. **弹反没有启用**：`Parry` 表只有开发初始值，工程里没有 `ParrySystem` 实例，
    `GetBlockInput` 仍未接线。表里有值 ≠ 玩法已实现。
-3. **Boss 没有实例**：`BossPhase` 表故意为空，只验证了结构与读取链路，Boss Play 未覆盖。
+3. **Boss 没有实例**：`BossPhase` / `BossAttack` 已配置 `boss_01`，但 Boss Prefab、动画重定向与 Boss Play 仍未覆盖。
 4. `Item 10007 Axe` 的 `description` 历史乱码（`SharpAxe??`）原样保留，没有在迁移里改写文案。
 
 ---

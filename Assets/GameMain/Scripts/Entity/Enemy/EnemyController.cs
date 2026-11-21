@@ -374,6 +374,9 @@ public class EnemyController : MonoBehaviour
         // 3) 血量：isDead 只有 Health 能清，绕过它会出现「满血但打不了」的僵尸态
         if (Health != null) Health.ResetToFull();
 
+        // Boss 阶段随满血复位；普通敌人没有该组件，不增加任何额外状态或事件。
+        GetComponent<BossPhaseController>()?.ResetToInitialPhase();
+
         // 4) 落点：先关碰撞/代理再挪，挪完再开
         if (character != null) character.enabled = false;
         if (NavAgent != null) NavAgent.enabled = false;

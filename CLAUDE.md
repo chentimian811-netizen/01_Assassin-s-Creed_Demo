@@ -6,7 +6,8 @@ Unity 2022.3.62f2c1 — 第三人称类魂动作游戏 Demo（刺客信条风格
 ## 当前阶段（2026-10-28）
 
 - **工程线已收口**：GF-0 ~ GF-3 + GF-3.5（主菜单 / 暂停 / 死亡）完成并 Play 验收通过；
-  分支 `feature/gf-procedure`，GF 收口 commit `629368c`（以 `git log -1` 为准）。
+  GF 阶段的分支是 `feature/gf-procedure`（收口 commit `629368c`，以 `git log -1` 为准）；
+  **当前工作分支 = `feature/boss-phase`**（2026-11-22 由 `gf-procedure` 改名并 rebase 到 `origin/master`，旧分支已删除）。
 - **P0 主线**（`毕业设计/毕业设计方案.md` §0.4 / §0.5）：
   - Phase 1 收尾（T1–T5 + 举盾动画 + 刀盾⇄弓切换）**已全部完成并 Play 验收通过（2026-10-28）**；
   - Phase 4 死亡循环 **第 1–2 步已完成并 ✅ Play 验收通过（2026-10-28）**（E 键交互层 + 篝火部署进 TestScene +

@@ -43,3 +43,12 @@ Desktop.ini
 # Unity Package Manager
 Packages/packages-lock.json
 !Packages/manifest.json
+
+# Local school paperwork and report drafts (project root only)
+/.reportcheck/
+/毕业设计材料/
+/开题报告*
+/任务书*
+/毕业论文*
+/*设计报告*.docx
+/*设计报告*.pdf

@@ -8,8 +8,13 @@ public sealed class V8Walkthrough : MonoBehaviour
     [SerializeField] private Camera m_camera;
     [SerializeField] private GameObject m_seal, m_north, m_gate, m_side, m_grate, m_ladder;
     [SerializeField] private Transform[] m_fires;
+    [SerializeField, Tooltip("V9 使用更深的地窖与较长的朝圣大道")] private bool m_v9;
+    [SerializeField] private GameObject m_churchDoor;
+    [SerializeField, Tooltip("V9.1 只可从引水桥下的北侧卸下门闩")] private GameObject m_cloisterGate;
     private CharacterController m_body;
     private Animator m_animator;
+    private float m_daylight;
+    private Color m_sky, m_horizon, m_ground;
     private float m_yaw, m_pitch = 14, m_fall;
     private Vector3 m_spawn;
     private string m_fire = "Start";
@@ -23,6 +28,14 @@ public sealed class V8Walkthrough : MonoBehaviour
         // PlayerMove 的 0 档是蹲姿，正式动画系统在初始化时切换到 1 档站立。
         m_animator.SetFloat("PlayerState", 1f);
         m_spawn = transform.position;
+        if (m_v9)
+        {
+            m_pitch = m_cloisterGate ? 12 : 5;
+            m_daylight = RenderSettings.sun.intensity;
+            m_sky = RenderSettings.ambientSkyColor;
+            m_horizon = RenderSettings.ambientEquatorColor;
+            m_ground = RenderSettings.ambientGroundColor;
+        }
         Cursor.lockState = CursorLockMode.Locked;
     }
 
@@ -52,7 +65,7 @@ public sealed class V8Walkthrough : MonoBehaviour
             m_pitch = Mathf.Clamp(m_pitch - Input.GetAxisRaw("Mouse Y") * 2, -45, 65);
         }
 
-        if (Input.GetKeyDown(KeyCode.R) || transform.position.y < -16) Place(m_spawn, 0);
+        if (Input.GetKeyDown(KeyCode.R) || transform.position.y < (m_v9 ? -27 : -16)) Place(m_spawn, 0);
         Vector3 move = new Vector3(Input.GetAxisRaw("Horizontal"), 0, Input.GetAxisRaw("Vertical"));
         move = Quaternion.Euler(0, m_yaw, 0) * Vector3.ClampMagnitude(move, 1);
         bool run = Input.GetKey(KeyCode.LeftShift);
@@ -60,7 +73,7 @@ public sealed class V8Walkthrough : MonoBehaviour
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(move), 600 * Time.deltaTime);
         m_animator.SetFloat("MoveSpeed", move.magnitude * (run ? 5 : 2), .1f, Time.deltaTime);
         m_fall = m_body.isGrounded ? -4 : Mathf.Max(-25, m_fall - 24 * Time.deltaTime);
-        m_body.Move((move * (run ? 3.43f : 2.33f) + Vector3.up * m_fall) * Time.deltaTime);
+        m_body.Move((move * (run ? (m_v9 ? 5f : 3.43f) : 2.33f) + Vector3.up * m_fall) * Time.deltaTime);
         Interact(Input.GetKeyDown(KeyCode.E));
     }
 
@@ -80,10 +93,24 @@ public sealed class V8Walkthrough : MonoBehaviour
             m_prompt = m_seal.activeSelf ? "Seal required" : "E   Open the golden gate";
             if (use && !m_seal.activeSelf) m_gate.SetActive(false);
         }
+        else if (m_cloisterGate && m_cloisterGate.activeSelf && Near(m_cloisterGate.transform.position, 3))
+        {
+            bool inside = p.z > m_cloisterGate.transform.position.z;
+            m_prompt = inside ? "E   Unbar the cemetery gate" : "Barred from the far side";
+            if (use && inside) m_cloisterGate.SetActive(false);
+        }
         else if (m_side.activeSelf && Near(m_side.transform.position))
         {
-            m_prompt = p.z < 15 ? "Opens from the plaza" : "E   Open shortcut B";
-            if (use && p.z >= 15) m_side.SetActive(false);
+            m_prompt = p.z < m_side.transform.position.z ? "Opens from the plaza" : "E   Open shortcut B";
+            if (use && p.z >= m_side.transform.position.z)
+            {
+                m_side.SetActive(false);
+                if (m_churchDoor) m_churchDoor.SetActive(false);
+            }
+        }
+        else if (m_churchDoor && m_churchDoor.activeSelf && Near(m_churchDoor.transform.position, 3))
+        {
+            m_prompt = "Opens from the plaza";
         }
         else if (Near(m_grate.transform.position, 3))
         {
@@ -110,6 +137,16 @@ public sealed class V8Walkthrough : MonoBehaviour
 
     private void LateUpdate()
     {
+        // 超出 URP 阴影距离的日光会照进密闭地窖。下行时逐渐改用井光、壁灯与弱环境光。
+        if (m_v9)
+        {
+            float day = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-7, -.4f, transform.position.y));
+            RenderSettings.sun.intensity = m_daylight * day;
+            float scale = Mathf.Lerp(.58f, 1, day);
+            RenderSettings.ambientSkyColor = m_sky * scale;
+            RenderSettings.ambientEquatorColor = m_horizon * scale;
+            RenderSettings.ambientGroundColor = m_ground * scale;
+        }
         // 对齐项目 CameraWatchPoint，墙角或低顶处收近，忽略角色自身。
         Vector3 pivot = transform.position + Vector3.up * 2.06f;
         Quaternion rot = Quaternion.Euler(m_pitch, m_yaw, 0);
@@ -124,7 +161,7 @@ public sealed class V8Walkthrough : MonoBehaviour
         if (m_help)
         {
             GUI.Box(new Rect(12, 12, 406, 48),
-                $"V8   {m_fire}   /   Y {transform.position.y:F1} m   /   Seal {(m_seal.activeSelf ? "-" : "OK")}    /    C3 {(m_grate.activeSelf ? "closed" : "open")}\nWASD   Mouse   Shift run   E use   R return   Tab hide");
+                $"{(m_cloisterGate ? "V9.1" : m_v9 ? "V9" : "V8")}   {m_fire}   /   Y {transform.position.y:F1} m   /   Seal {(m_seal.activeSelf ? "-" : "OK")}    /    C3 {(m_grate.activeSelf ? "closed" : "open")}\nWASD   Mouse   Shift run   E use   R return   Tab hide");
         }
         if (!string.IsNullOrEmpty(m_prompt)) GUI.Box(new Rect(Screen.width / 2 - 160, Screen.height - 78, 320, 32), m_prompt);
     }

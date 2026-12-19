@@ -20,6 +20,7 @@ public class ProcedureGame : ProcedureBase
     /// <summary>死亡界面「在篝火重生」：复活玩家并关掉死亡界面（P0 第 2 步）</summary>
     public const string CommandRespawnAtBonfire = "RespawnAtBonfire";
 
+    private BossEncounterController m_room;
     private int? m_HUDFormId = null;
     private int? m_EnemyBarsFormId = null;
     // 待接（TopRightTabForm / MainMenuBarForm 预制体尚未创建）：
@@ -34,6 +35,8 @@ public class ProcedureGame : ProcedureBase
 
         // 1. 初始化游戏系统（替代老 GameManager.StartGame()）
         SetupGameSystems();
+        m_room = Object.FindObjectOfType<BossEncounterController>();
+        if (m_room != null) m_room.BeginRun();
 
         // 1.5 UI 组自举：正常入口（ProcedureLaunch）已经补过，这里保留一次兜底 ——
         //     直接以 ProcedureGame 为入口（调试、或以后关卡流程直接重入）时也不会缺 Canvas。
@@ -78,6 +81,8 @@ public class ProcedureGame : ProcedureBase
             return;
         }
 
+        if (m_room != null) m_room.EndRun();
+        m_room = null;
         GameEntry.Event.Unsubscribe(MenuCommandEventArgs.EventId, OnMenuCommand);
         GameEntry.Event.Unsubscribe(OpenPanelEventArgs.EventId, OnOpenPanel);
 
@@ -218,7 +223,8 @@ public class ProcedureGame : ProcedureBase
         int id = formId.Value;
         formId = null;
 
-        if (GameEntry.UI != null && GameEntry.UI.HasUIForm(id))
+        UIRouter.Unregister(id);
+        if (GameEntry.UI != null && (GameEntry.UI.HasUIForm(id) || GameEntry.UI.IsLoadingUIForm(id)))
         {
             GameEntry.UI.CloseUIForm(id);
         }

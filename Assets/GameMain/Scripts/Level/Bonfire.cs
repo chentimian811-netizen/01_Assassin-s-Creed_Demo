@@ -53,12 +53,14 @@ public class Bonfire : MonoBehaviour, IInteractable
     /// </summary>
     public string InteractPrompt => m_IsLit ? "按 E 在篝火休息" : "按 E 点燃篝火";
 
-    public bool CanInteract => true;
+    public bool CanInteract => m_room == null || !m_room.InCombat;
+    private BossEncounterController m_room;
 
     public Transform InteractAnchor => transform;
 
     public void Interact()
     {
+        if (!CanInteract) return;
         var playerObject = GameObject.FindGameObjectWithTag("Player");
         var health = playerObject != null ? playerObject.GetComponent<Health>() : null;
         var stamina = playerObject != null ? playerObject.GetComponent<PlayerStamina>() : null;
@@ -101,8 +103,15 @@ public class Bonfire : MonoBehaviour, IInteractable
         Debug.Log($"[Bonfire] {message}，落点 {RespawnPosition}");
     }
 
+    public void ResetForNewRun()
+    {
+        m_IsLit = false;
+        if (bonfireLight != null) bonfireLight.enabled = false;
+    }
+
     private void Awake()
     {
+        m_room = FindObjectOfType<BossEncounterController>();
         // 部署出来的点光初始是关着的（未点燃），所以必须连未激活的一起找
         if (bonfireLight == null) bonfireLight = GetComponentInChildren<Light>(true);
 

@@ -171,7 +171,9 @@ public static class UIRouter
         // 这时应该已经得到 false，避免开关递归
         RemoveRecord(record);
 
-        if (GameEntry.UI != null)
+        // HUD 可能已由 Procedure 直接关闭，GF 的关闭通知要到下一次事件分发才到达。
+        // 只关闭仍打开或正在加载的实例，不能拿过期的序号再次关闭。
+        if (GameEntry.UI != null && (GameEntry.UI.HasUIForm(formId) || GameEntry.UI.IsLoadingUIForm(formId)))
         {
             GameEntry.UI.CloseUIForm(formId);
         }

@@ -89,6 +89,7 @@ public class PlayerLockOn : MonoBehaviour
     /// </summary>
     public void LockEnemy(EnemyController enemy)
     {
+        if (enemy == null || !enemy.AvailableForCombat || !enemy.isActiveAndEnabled) return;
         IsLocking = true;
         LockedEnemy = enemy;
         TargetEnemy = enemy;

@@ -77,6 +77,7 @@ public class EnemyManager : MonoBehaviour
         {
             EnemyController enemy = m_AllEnemies[i];
             if (enemy == null) continue;
+            if (enemy.Encounter != null && enemy.Encounter.Cleared) continue;
             enemy.ResetToSpawn();
             respawned++;
         }
@@ -94,6 +95,7 @@ public class EnemyManager : MonoBehaviour
     /// <param name="enemy"></param>
     public void AddEnemyInRange(EnemyController enemy)
     {
+        if (enemy == null || !enemy.AvailableForCombat) return;
         if (!enemiesInRange.Contains(enemy))
         {
             enemiesInRange.Add(enemy);
@@ -212,6 +214,7 @@ public class EnemyManager : MonoBehaviour
 
         foreach (var enemy in enemiesInRange)
         {
+            if (enemy == null || !enemy.AvailableForCombat || !enemy.isActiveAndEnabled) continue;
             var vecToEnemy = enemy.transform.position - Player.transform.position;
             vecToEnemy.y = 0;
 

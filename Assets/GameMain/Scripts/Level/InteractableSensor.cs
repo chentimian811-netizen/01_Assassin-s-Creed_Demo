@@ -40,6 +40,8 @@ public class InteractableSensor : MonoBehaviour
     /// <summary>判定中心（世界坐标）</summary>
     public Vector3 Center => transform.TransformPoint(m_Center);
 
+    public bool Contains(Vector3 position) => Vector3.Distance(Center, position) <= m_Radius;
+
     private void Awake()
     {
         m_Target = GetComponent<IInteractable>();
@@ -60,7 +62,7 @@ public class InteractableSensor : MonoBehaviour
         }
 
         // 1) 进出范围只改一次登记（列表在 PlayerController 里，天然去重）
-        bool inRange = Vector3.Distance(Center, m_Player.transform.position) <= m_Radius;
+        bool inRange = Contains(m_Player.transform.position);
         if (inRange != m_InRange)
         {
             m_InRange = inRange;

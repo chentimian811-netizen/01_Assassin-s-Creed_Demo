@@ -24,6 +24,19 @@ using UnityEngine;
 public static class LevelPersistence
 {
     // ——— key（改这里之前先想清楚：老存档会读不到）———
+    // 与当前单档货币共用 PlayerPrefs。同一键既是击败凭据，也记录实际发放数额。
+    public static string BossKey(string level, string bossId) => $"Level/slot_0/{level}/boss/{bossId}";
+    public static int BossReward(string key) => PlayerPrefs.GetInt(key, 0);
+
+    public static bool TryAwardBoss(string key, int amount)
+    {
+        if (amount <= 0 || BossReward(key) > 0) return false;
+        PlayerPrefs.SetInt(key, amount);
+        // Earn 将余额与领取凭据一起 Save，随后才广播余额变化。
+        CurrencyManager.Instance.Earn(amount);
+        return true;
+    }
+
     private const string BonfireLitPrefix = "BonfireLit_";          // + bonfireId
     private const string CheckpointBonfireIdKey = "Checkpoint_BonfireId";
     private const string CheckpointPosXKey = "Checkpoint_PosX";
@@ -89,6 +102,7 @@ public static class LevelPersistence
     public static void ClearAll()
     {
         // 目前只有一个篝火；将来多篝火时把 id 列出来删（PlayerPrefs 没有枚举 API）
+        PlayerPrefs.DeleteKey(BossKey("TestScene", "boss_01"));
         PlayerPrefs.DeleteKey(BonfireLitPrefix + "bonfire_01");
         PlayerPrefs.DeleteKey(CheckpointBonfireIdKey);
         PlayerPrefs.DeleteKey(CheckpointPosXKey);

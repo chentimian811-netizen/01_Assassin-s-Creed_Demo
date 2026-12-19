@@ -55,6 +55,8 @@ public class CurrencyManager
         OnGoldChanged?.Invoke(gold);
     }
 
+    public void ResetForNewRun() => SetGold(DEFAULT_GOLD);
+
     public void SetGold(int amount)
     {
         gold = Mathf.Max(0, amount);

@@ -55,6 +55,18 @@ public class CheckpointManager
     }
 
     /// <summary>登记重生点。由 Bonfire.Interact 调用（点燃/休息都算一次登记），并立刻写盘</summary>
+    public void StartNewRun()
+    {
+        LevelPersistence.ClearAll();
+        m_HasCheckpoint = false;
+        m_BonfireId = null;
+        m_Position = Vector3.zero;
+        m_Rotation = Quaternion.identity;
+        foreach (var fire in Object.FindObjectsOfType<Bonfire>(true)) fire.ResetForNewRun();
+        Object.FindObjectOfType<SoulsDropSystem>(true)?.ClearPickup();
+        CurrencyManager.Instance.ResetForNewRun();
+    }
+
     public void SetCheckpoint(string bonfireId, Vector3 position, Quaternion rotation)
     {
         m_BonfireId = bonfireId;

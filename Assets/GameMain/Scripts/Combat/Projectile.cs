@@ -18,6 +18,7 @@ public class Projectile : MonoBehaviour
     [SerializeField] private GameObject hitEffectPrefab;
 
     
+    private int m_obstacleMask;
     private Vector3 velocity;
     private float damage;
     private GameObject owner;   //发射着(防止自伤)
@@ -30,6 +31,7 @@ public class Projectile : MonoBehaviour
 
     private void Awake()
     {
+        m_obstacleMask = LayerMask.GetMask("Obstacles");
         col = GetComponent<Collider>();
     }
 
@@ -79,7 +81,16 @@ public class Projectile : MonoBehaviour
         }
 
         //直线移动
-        transform.position += velocity * Time.deltaTime;
+        // 箭矢逐帧移动，薄雾墙需要扫过本帧的整段路程，不能只靠触发器重叠。
+        Vector3 next = transform.position + velocity * Time.deltaTime;
+        if (Physics.Linecast(transform.position, next, out RaycastHit hit, m_obstacleMask,
+                QueryTriggerInteraction.Ignore))
+        {
+            SpawnHitEffect(hit.point);
+            Deactivate();
+            return;
+        }
+        transform.position = next;
     }
 
     //碰撞检测

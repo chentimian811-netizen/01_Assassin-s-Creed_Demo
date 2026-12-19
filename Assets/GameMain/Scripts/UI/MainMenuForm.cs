@@ -23,6 +23,10 @@ public class MainMenuForm : UIFormLogic
     [SerializeField] private Button settingsBtn;
     [SerializeField] private Button quitGameBtn;
     [SerializeField] private Text titleText;
+    [SerializeField] private Button m_newGame;
+    [SerializeField] private Text m_runInfo;
+    private bool m_confirming;
+    private bool m_starting;
 
     [Header("动画设置")]
     [SerializeField] private CanvasGroup canvasGroup;  // Prefab 上必须挂载 CanvasGroup 组件
@@ -38,6 +42,10 @@ public class MainMenuForm : UIFormLogic
         // GF 的 DefaultUIFormHelper 用 SetParent 挂实例，根节点在「无父级」状态下 rect 是 0×0，
         // 实测会停在 0×0，于是居中的标题/按钮全部挤到同一点。这里显式铺满父 Canvas。
         ForceFillParentCanvas();
+
+        m_starting = false;
+        SetConfirming(false);
+        m_newGame.onClick.AddListener(OnNewGame);
 
         // 绑定按钮事件
         if (startGameBtn != null) startGameBtn.onClick.AddListener(OnStartGame);
@@ -55,6 +63,7 @@ public class MainMenuForm : UIFormLogic
     {
         // GF 关界面只是把实例挂起/复用，协程不会自己停；不停的话淡入会在关闭后继续改 alpha，
         // 下次打开就从一半的透明度开始。
+        m_newGame.onClick.RemoveListener(OnNewGame);
         StopAllCoroutines();
 
         // 清理按钮监听，防止内存泄漏
@@ -143,6 +152,9 @@ public class MainMenuForm : UIFormLogic
     /// </summary>
     private void OnStartGame()
     {
+        if (m_confirming) { SetConfirming(false); return; }
+        if (m_starting) return;
+        m_starting = true;
         StartCoroutine(FadeOutAndStartGame());
     }
 
@@ -168,8 +180,32 @@ public class MainMenuForm : UIFormLogic
 
     // ==================== 工具方法 ====================
 
+    private void SetConfirming(bool confirm)
+    {
+        m_confirming = confirm;
+        int reward = LevelPersistence.BossReward(LevelPersistence.BossKey("TestScene", "boss_01"));
+        bool hasRun = reward > 0 || CheckpointManager.Instance.HasCheckpoint;
+        startGameBtn.GetComponentInChildren<Text>().text = confirm ? "取消" : hasRun ? "继续游戏" : "开始游戏";
+        m_newGame.GetComponentInChildren<Text>().text = confirm ? "确认重开" : "新游戏";
+        settingsBtn.gameObject.SetActive(!confirm);
+        quitGameBtn.gameObject.SetActive(!confirm);
+        m_runInfo.text = confirm
+            ? "重开将重置篝火、失冠骑士、魂余额和地面掉魂，保留装备与背包。"
+            : reward > 0 ? $"失冠骑士已击败    ·    已领取 {reward:N0} 魂" : string.Empty;
+    }
+
+    private void OnNewGame()
+    {
+        if (m_starting) return;
+        if (!m_confirming) { SetConfirming(true); return; }
+        CheckpointManager.Instance.StartNewRun();
+        SetConfirming(false);
+        OnStartGame();
+    }
+
     private void SetButtonsInteractable(bool interactable)
     {
+        m_newGame.interactable = interactable;
         if (startGameBtn != null) startGameBtn.interactable = interactable;
         if (settingsBtn != null) settingsBtn.interactable = interactable;
         if (quitGameBtn != null) quitGameBtn.interactable = interactable;

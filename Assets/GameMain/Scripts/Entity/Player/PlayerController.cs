@@ -89,6 +89,20 @@ public class PlayerController : MonoBehaviour
     ///   复活后一直保持倒地姿势，要打一拳才被顶掉）。所以把落点做成参数，
     ///   不复制第二份实现。
     /// </summary>
+    // 穿雾只搬运角色、清除惯性与视角锁，不回满血量或耐力。
+    public void PlaceAtGate(Vector3 position, Quaternion rotation)
+    {
+        ForceUnlock();
+        TargetEnemy = null;
+        CancelAim();
+        ClearInput();
+        CharacterController.enabled = false;
+        PlayerTransform.SetPositionAndRotation(position, rotation);
+        CharacterController.enabled = true;
+        playerMovement.ResetVerticalVelocity();
+        CameraManager.Instance?.ResetFreeLookCamera();
+    }
+
     public void ResetForNewRun(Vector3 position, Quaternion rotation)
     {
         ResetForNewRun(position, rotation, true);

@@ -49,6 +49,12 @@ public class SoulsDropSystem : MonoBehaviour
         GameEvents.OnPlayerDeath -= HandlePlayerDeath;
     }
 
+    public void ClearPickup()
+    {
+        if (m_Current != null) Destroy(m_Current.gameObject);
+        m_Current = null;
+    }
+
     private void HandlePlayerDeath()
     {
         PlayerController player = FindPlayer();
@@ -59,6 +65,8 @@ public class SoulsDropSystem : MonoBehaviour
         }
 
         Vector3 dropPosition = ResolveDropPosition(player.transform.position);
+        var room = FindObjectOfType<BossEncounterController>();
+        if (room != null) dropPosition = room.SafeDrop(dropPosition);
 
         // 1) 旧魂作废：ER 口径 —— 未拾回就再死一次，旧魂永久消失
         if (m_Current != null)
@@ -87,6 +95,8 @@ public class SoulsDropSystem : MonoBehaviour
         m_Current = Instantiate(m_PickupPrefab, dropPosition, Quaternion.identity);
         m_Current.name = $"Souls_{amount}";
         m_Current.Initialize(amount);
+        if (room != null && (room.InCombat || room.State == BossEncounterController.Stage.Failed))
+            m_Current.Room = room;
 
         GameEvents.RaiseSoulsDropped(amount);
         Debug.Log($"[SoulsDrop] 掉落 {amount} 魂 @ {dropPosition}（金币已归零）");

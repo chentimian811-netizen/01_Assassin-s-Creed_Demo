@@ -47,6 +47,8 @@ public class EnemyController : MonoBehaviour
     public VisionSensor VisionSensor { get;  set; }
     public CharacterController character { get; private set; }
     public Health Health { get; private set; }
+    public BossEncounterController Encounter { get; set; }
+    public bool AvailableForCombat => Encounter == null || Encounter.InCombat;
     public BossPhaseController BossPhase { get; private set; }
     public float CombatMovementTimer { get; set; } = 0f;
 
@@ -294,6 +296,8 @@ public class EnemyController : MonoBehaviour
             return;
         }
 
+        if (!AvailableForCombat && state != E_EnemyState.Idle && state != E_EnemyState.Patrol
+            && state != E_EnemyState.Dead) return;
         if (state == E_EnemyState.Attack && BossPhase != null && BossPhase.IsTransitioning) return;
         stateMachine.ChangeState(stateDict[state]);
     }
@@ -368,7 +372,7 @@ public class EnemyController : MonoBehaviour
     /// </summary>
     public void ResetToSpawn()
     {
-        if (stateMachine == null) return;   // Start 还没跑完（理论上不会）
+        if (stateMachine == null || (Encounter != null && Encounter.Cleared)) return;
 
         // 1) 解除死亡终态与处决演出锁
         m_inDeadState = false;
@@ -435,6 +439,7 @@ public class EnemyController : MonoBehaviour
         PatrolPoute route = GetComponent<PatrolPoute>();
         ChangeState(route != null && route.HasPoints ? E_EnemyState.Patrol : E_EnemyState.Idle);
 
+        if (Encounter != null) Encounter.SetWaiting();
         Debug.Log($"[Enemy] {name} 已复位到出生点 {m_SpawnPosition}（血量 {Health?.CurrentHealth}/{Health?.MaxHealth}）", this);
     }
 
@@ -496,6 +501,7 @@ public class EnemyController : MonoBehaviour
 
     private void Update()
     {
+        if (!AvailableForCombat) return;
         // 死亡后不再推进 FSM / 刷动画参数，避免与死亡姿态抢控制。
         // m_inDeadState 一起判：处决/剧情杀可能绕过血量置死，只信 Health.IsDead 会漏
         if (m_inDeadState || (Health != null && Health.IsDead))
@@ -640,7 +646,7 @@ public class EnemyController : MonoBehaviour
 
             var naerbyEnemy = collider.GetComponent<EnemyController>();
 
-            if(naerbyEnemy != null && naerbyEnemy.Target == null)
+            if(naerbyEnemy != null && naerbyEnemy.AvailableForCombat && naerbyEnemy.Target == null)
             {
                 naerbyEnemy.Target = Target;
                 naerbyEnemy.ChangeState(E_EnemyState.CombatMovement);

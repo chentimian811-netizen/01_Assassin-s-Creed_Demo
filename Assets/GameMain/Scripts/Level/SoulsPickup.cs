@@ -34,7 +34,8 @@ public class SoulsPickup : MonoBehaviour, IInteractable
 
     public string InteractPrompt => $"按 E 拾取 {amount} 魂";
 
-    public bool CanInteract => !m_Collected;
+    public BossEncounterController Room { get; set; }
+    public bool CanInteract => !m_Collected && (Room == null || Room.InCombat || Room.Cleared);
 
     public Transform InteractAnchor => transform;
 
@@ -46,7 +47,7 @@ public class SoulsPickup : MonoBehaviour, IInteractable
     /// </summary>
     public void Collect()
     {
-        if (m_Collected) return;
+        if (!CanInteract) return;
         m_Collected = true;
 
         int before = CurrencyManager.Instance.Gold;

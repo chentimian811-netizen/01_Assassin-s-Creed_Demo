@@ -643,6 +643,8 @@ public static class ConfigReferenceValidator
                 problems.Add(Make(where, $"min_distance 不能为负，当前 {row.MinDistance}"));
             if (row.MaxDistance < row.MinDistance)
                 problems.Add(Make(where, $"距离区间倒置：min={row.MinDistance} > max={row.MaxDistance}"));
+            if (row.StrikeDistance <= 0f || row.StrikeDistance < row.MinDistance || row.StrikeDistance > row.MaxDistance)
+                problems.Add(Make(where, $"起手距离 {row.StrikeDistance} 必须为正且位于选招区间内"));
         }
     }
 

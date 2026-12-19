@@ -5,7 +5,9 @@
     "attack_id": "Boss_SlashHorizontal",
     "weight": 4,
     "min_distance": 0,
-    "max_distance": 2.8
+    "max_distance": 2.8,
+    "strike_distance": 1.75,
+    "recovery_time": 1.45
   },
   {
     "boss_id": "boss_01",
@@ -13,7 +15,9 @@
     "attack_id": "Boss_SlashVertical",
     "weight": 2,
     "min_distance": 0,
-    "max_distance": 2.8
+    "max_distance": 2.8,
+    "strike_distance": 2,
+    "recovery_time": 1.8
   },
   {
     "boss_id": "boss_01",
@@ -21,7 +25,9 @@
     "attack_id": "Boss_ShieldSwing",
     "weight": 2,
     "min_distance": 0,
-    "max_distance": 2.4
+    "max_distance": 2.4,
+    "strike_distance": 1.38,
+    "recovery_time": 1.2
   },
   {
     "boss_id": "boss_01",
@@ -29,7 +35,9 @@
     "attack_id": "Boss_SlashHorizontal",
     "weight": 3,
     "min_distance": 0,
-    "max_distance": 2.8
+    "max_distance": 2.8,
+    "strike_distance": 1.75,
+    "recovery_time": 1.1
   },
   {
     "boss_id": "boss_01",
@@ -37,7 +45,9 @@
     "attack_id": "Boss_SlashVertical",
     "weight": 2,
     "min_distance": 0,
-    "max_distance": 2.8
+    "max_distance": 2.8,
+    "strike_distance": 2,
+    "recovery_time": 1.45
   },
   {
     "boss_id": "boss_01",
@@ -45,7 +55,9 @@
     "attack_id": "Boss_ShieldSwing",
     "weight": 2,
     "min_distance": 0,
-    "max_distance": 2.4
+    "max_distance": 2.4,
+    "strike_distance": 1.38,
+    "recovery_time": 0.95
   },
   {
     "boss_id": "boss_01",
@@ -53,6 +65,8 @@
     "attack_id": "Boss_PowerSlash",
     "weight": 2,
     "min_distance": 0,
-    "max_distance": 3.2
+    "max_distance": 3.2,
+    "strike_distance": 1.8,
+    "recovery_time": 1.9
   }
 ]

@@ -23,6 +23,19 @@ public class EnemyHealthBarsForm : UIFormLogic
     [Tooltip("默认 inactive 的模板节点，运行时克隆")]
     [SerializeField] private EnemyHealthBarWidget widgetTemplate;
 
+    [Header("Boss 专属血条")]
+    [SerializeField] private EnemyHealthBarWidget m_bossBar;
+    [SerializeField] private Text m_bossName;
+    [SerializeField] private Text m_bossValue;
+    [SerializeField] private Text m_bossPhaseLabel;
+
+    private EnemyController m_boss;
+    private BossPhaseController m_phase;
+    private Health m_bossHealth;
+    private int m_lastPhase = -1;
+    private bool m_showingBoss;
+    private bool m_showingProtection;
+
     [Header("显示规则")]
     [Tooltip("受击后持续显示的时间（秒）")]
     [SerializeField] private float showDuration = 3f;
@@ -98,6 +111,19 @@ public class EnemyHealthBarsForm : UIFormLogic
             m_subscribed = false;
         }
 
+        // GF 会复用表单实例，关闭时不能留下上一局的绑定和可见条。
+        if (m_bossBar != null) m_bossBar.gameObject.SetActive(false);
+        m_showingBoss = false;
+        m_showingProtection = false;
+        m_lastPhase = -1;
+        m_boss = null;
+        m_bossHealth = null;
+        m_phase = null;
+        foreach (var entry in m_entries)
+        {
+            if (entry.Widget != null) Destroy(entry.Widget.gameObject);
+        }
+        m_entries.Clear();
         base.OnClose(isShutdown, userData);
     }
 
@@ -113,9 +139,10 @@ public class EnemyHealthBarsForm : UIFormLogic
         }
 
         widgetTemplate.gameObject.SetActive(false);
+        if (m_bossBar != null) m_bossBar.gameObject.SetActive(false);
 
         EnemyController[] enemies = FindObjectsOfType<EnemyController>();
-        for (int i = 0; i < enemies.Length && m_entries.Count < maxBars; i++)
+        for (int i = 0; i < enemies.Length; i++)
         {
             EnemyController enemy = enemies[i];
             if (enemy == null || !enemy.isActiveAndEnabled) continue;
@@ -123,6 +150,18 @@ public class EnemyHealthBarsForm : UIFormLogic
             Health health = enemy.GetComponent<Health>();
             if (health == null) continue;
 
+            // 专属条不占普通兵的池容量，也不受头顶条距离或相机投影影响。
+            if (m_boss == null && m_bossBar != null && enemy.TryGetComponent(out BossPhaseController phase))
+            {
+                m_boss = enemy;
+                m_phase = phase;
+                m_bossHealth = health;
+                m_bossName.text = phase.DisplayName;
+                RefreshBossBar();
+                continue;
+            }
+
+            if (m_entries.Count >= maxBars) continue;
             Animator animator = enemy.GetComponent<Animator>();
             Transform head = animator != null ? animator.GetBoneTransform(HumanBodyBones.Head) : null;
 
@@ -145,8 +184,45 @@ public class EnemyHealthBarsForm : UIFormLogic
         Debug.Log($"[EnemyHealthBarsForm] 敌人血条已绑定 {m_entries.Count} 个");
     }
 
+    private void RefreshBossBar()
+    {
+        if (m_bossBar == null) return;
+        bool visible = m_boss != null && m_boss.isActiveAndEnabled && m_bossHealth != null
+            && !m_bossHealth.IsDead && m_boss.Target != null && m_boss.Target.Health > 0f;
+        if (visible != m_showingBoss)
+        {
+            m_showingBoss = visible;
+            m_bossBar.gameObject.SetActive(visible);
+            if (visible)
+            {
+                // 初次交战、重新进场或 HUD 重开时，不能假定满血，也不能回放旧掉血动画。
+                SetBossHealth(m_bossHealth.CurrentHealth, m_bossHealth.MaxHealth, true);
+                m_bossBar.ShowImmediate();
+            }
+        }
+        if (!visible) return;
+        if (m_showingProtection != m_phase.IsRoaring)
+        {
+            m_showingProtection = m_phase.IsRoaring;
+            m_bossName.text = m_showingProtection
+                ? m_phase.DisplayName + "   <size=22><color=#EAC580>咆哮中 · 无敌</color></size>"
+                : m_phase.DisplayName;
+        }
+        if (m_lastPhase == m_phase.CurrentPhase) return;
+
+        m_lastPhase = m_phase.CurrentPhase;
+        m_bossPhaseLabel.text = m_lastPhase == 0 ? "I" : "II";
+    }
+
+    private void SetBossHealth(float current, float max, bool instant)
+    {
+        m_bossBar.SetValue(current, max, instant);
+        m_bossValue.text = $"{current:0.#}  /  {max:0.#}";
+    }
+
     private void LateUpdate()
     {
+        RefreshBossBar();
         if (m_entries.Count == 0) return;
 
         if (m_camera == null) m_camera = ResolveCamera();
@@ -247,6 +323,12 @@ public class EnemyHealthBarsForm : UIFormLogic
     /// </summary>
     private void HandleUnitHealthChanged(string unitId, float current, float max)
     {
+        if (m_bossHealth != null && unitId == m_bossHealth.UnitId)
+        {
+            if (m_showingBoss) SetBossHealth(current, max, false);
+            return;
+        }
+
         for (int i = 0; i < m_entries.Count; i++)
         {
             Entry entry = m_entries[i];

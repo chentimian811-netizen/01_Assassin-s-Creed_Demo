@@ -318,6 +318,7 @@ public static class HUDPrefabBuilder
         EnemyHealthBarsForm form = root.AddComponent<EnemyHealthBarsForm>();
         SetObject(form, "barLayer", layer);
         SetObject(form, "widgetTemplate", template);
+        CreateBossBar(form);
 
         SetLayerRecursively(root, uiLayer);
 
@@ -325,6 +326,94 @@ public static class HUDPrefabBuilder
         Object.DestroyImmediate(root);
 
         Debug.Log("[HUDPrefabBuilder] EnemyHealthBarForm.prefab 构建完成");
+    }
+
+    // 与玩家 HUD 共用 1920×1080 基准。横向按屏宽伸缩，左右给快捷栏和提示留白。
+    private static void CreateBossBar(EnemyHealthBarsForm form)
+    {
+        RectTransform root = NewRect("BossBar", form.transform);
+        root.anchorMin = new Vector2(0.19f, 0f);
+        root.anchorMax = new Vector2(0.81f, 0f);
+        root.pivot = new Vector2(0.5f, 0f);
+        root.sizeDelta = new Vector2(0f, 80f);
+        root.anchoredPosition = new Vector2(0f, 74f);
+
+        CanvasGroup group = root.gameObject.AddComponent<CanvasGroup>();
+        group.blocksRaycasts = false;
+        group.interactable = false;
+        var gold = new Color32(218, 186, 127, 255);
+        var ink = new Color32(23, 17, 16, 248);
+        var paper = new Color32(255, 242, 213, 255);
+
+        // 底板、细金线、暗底、金色延迟伤害条与红色生命条。
+        Image plate = NewImage("Plate", root, null, ink, Image.Type.Simple);
+        RectTransform rail = plate.rectTransform;
+        rail.anchorMin = new Vector2(0f, 0f);
+        rail.anchorMax = new Vector2(1f, 0f);
+        rail.offsetMin = new Vector2(-3f, 0f);
+        rail.offsetMax = new Vector2(3f, 24f);
+        Stretch(NewImage("Rim", rail, null, gold, Image.Type.Simple).rectTransform, 2f);
+        Stretch(NewImage("Track", rail, null, new Color32(46, 25, 23, 255), Image.Type.Simple).rectTransform, 4f);
+        Sprite sprite = LoadSprite("hud_bar_fill.png");
+        Image ghost = NewImage("Ghost", rail, sprite, GhostColor, Image.Type.Filled);
+        Image fill = NewImage("Fill", rail, sprite, new Color32(177, 39, 38, 255), Image.Type.Filled);
+        foreach (Image image in new[] { ghost, fill })
+        {
+            Stretch(image.rectTransform, 5f);
+            image.fillMethod = Image.FillMethod.Horizontal;
+            image.fillOrigin = (int)Image.OriginHorizontal.Left;
+        }
+        RectTransform sheen = NewImage("Highlight", rail, null, new Color(1f, 0.76f, 0.6f, 0.18f), Image.Type.Simple).rectTransform;
+        sheen.anchorMin = new Vector2(0f, 1f);
+        sheen.anchorMax = Vector2.one;
+        sheen.offsetMin = new Vector2(5f, -8f);
+        sheen.offsetMax = new Vector2(-5f, -5f);
+
+        for (int side = 0; side <= 1; side++)
+        {
+            RectTransform cap = NewImage("Finial", rail, null, gold, Image.Type.Simple).rectTransform;
+            cap.anchorMin = cap.anchorMax = new Vector2(side, 0.5f);
+            cap.sizeDelta = Vector2.one * 15f;
+            cap.anchoredPosition = Vector2.zero;
+            cap.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            Stretch(NewImage("Inset", cap, null, ink, Image.Type.Simple).rectTransform, 3f);
+        }
+
+        RectTransform emblem = NewImage("Emblem", root, null, gold, Image.Type.Simple).rectTransform;
+        emblem.anchorMin = emblem.anchorMax = Vector2.zero;
+        emblem.sizeDelta = Vector2.one * 33f;
+        emblem.anchoredPosition = new Vector2(21f, 56f);
+        emblem.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        Stretch(NewImage("Inset", emblem, null, ink, Image.Type.Simple).rectTransform, 2f);
+
+        Text phase = NewText("Phase", root, "I", 23, TextAnchor.MiddleCenter);
+        phase.rectTransform.anchorMin = phase.rectTransform.anchorMax = Vector2.zero;
+        phase.rectTransform.anchoredPosition = emblem.anchoredPosition;
+        phase.rectTransform.sizeDelta = new Vector2(42f, 44f);
+        phase.color = gold;
+        Text title = NewText("Title", root, string.Empty, 32, TextAnchor.MiddleLeft);
+        Text value = NewText("Health", root, string.Empty, 25, TextAnchor.MiddleRight);
+        foreach (Text text in new[] { title, value })
+        {
+            text.rectTransform.anchorMin = Vector2.zero;
+            text.rectTransform.anchorMax = new Vector2(1f, 0f);
+            text.rectTransform.offsetMin = new Vector2(58f, 31f);
+            text.rectTransform.offsetMax = new Vector2(-3f, 79f);
+            text.color = paper;
+            var outline = text.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0.05f, 0.03f, 0.02f, 0.96f);
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
+        }
+
+        var bar = root.gameObject.AddComponent<EnemyHealthBarWidget>();
+        SetObject(bar, "fillImage", fill);
+        SetObject(bar, "ghostImage", ghost);
+        SetObject(bar, "canvasGroup", group);
+        SetObject(form, "m_bossBar", bar);
+        SetObject(form, "m_bossName", title);
+        SetObject(form, "m_bossValue", value);
+        SetObject(form, "m_bossPhaseLabel", phase);
+        root.gameObject.SetActive(false);
     }
 
     private static EnemyHealthBarWidget CreateEnemyBarWidget(Transform parent, string name)

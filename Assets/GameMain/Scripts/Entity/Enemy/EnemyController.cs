@@ -13,6 +13,7 @@ public enum E_EnemyState
     RetreatAfterAttack,
     Dead,
     GettingHit,
+    BossRoar,
 }
 
 public class EnemyController : MonoBehaviour
@@ -46,6 +47,7 @@ public class EnemyController : MonoBehaviour
     public VisionSensor VisionSensor { get;  set; }
     public CharacterController character { get; private set; }
     public Health Health { get; private set; }
+    public BossPhaseController BossPhase { get; private set; }
     public float CombatMovementTimer { get; set; } = 0f;
 
     [Header("相机锁定观察点")]
@@ -147,6 +149,9 @@ public class EnemyController : MonoBehaviour
         stateDict[E_EnemyState.Dead] = GetComponent<DeadState>();
 
         stateDict[E_EnemyState.GettingHit] = GetComponent<GettingHitState>();
+
+        BossPhase = GetComponent<BossPhaseController>();
+        if (BossPhase != null) stateDict[E_EnemyState.BossRoar] = BossPhase;
 
         stateMachine = new StateMachine<EnemyController>(this);
 
@@ -289,6 +294,7 @@ public class EnemyController : MonoBehaviour
             return;
         }
 
+        if (state == E_EnemyState.Attack && BossPhase != null && BossPhase.IsTransitioning) return;
         stateMachine.ChangeState(stateDict[state]);
     }
 
@@ -321,7 +327,8 @@ public class EnemyController : MonoBehaviour
         if (!IsInState(E_EnemyState.CombatMovement)
             && !IsInState(E_EnemyState.Attack)
             && !IsInState(E_EnemyState.RetreatAfterAttack)
-            && !IsInState(E_EnemyState.GettingHit))
+            && !IsInState(E_EnemyState.GettingHit)
+            && !(BossPhase != null && IsInState(E_EnemyState.BossRoar)))
         {
             // 本来就在 Idle / Patrol：不要动，否则会把巡逻顶成原地站着
             return;
@@ -330,6 +337,7 @@ public class EnemyController : MonoBehaviour
         // 解除处决/演出锁，并清掉残留的攻击姿态（敌人同样用 Override Layer 播招式）
         SetPerformanceLock(false);
         Fighter?.ResetCombatPose();
+        BossPhase?.CancelTransition();
 
         if (NavAgent != null && NavAgent.enabled)
         {
@@ -374,9 +382,6 @@ public class EnemyController : MonoBehaviour
         // 3) 血量：isDead 只有 Health 能清，绕过它会出现「满血但打不了」的僵尸态
         if (Health != null) Health.ResetToFull();
 
-        // Boss 阶段随满血复位；普通敌人没有该组件，不增加任何额外状态或事件。
-        GetComponent<BossPhaseController>()?.ResetToInitialPhase();
-
         // 4) 落点：先关碰撞/代理再挪，挪完再开
         if (character != null) character.enabled = false;
         if (NavAgent != null) NavAgent.enabled = false;
@@ -409,6 +414,9 @@ public class EnemyController : MonoBehaviour
             Fighter.enabled = true;         // 重新订阅 OnEnemyKilled / OnUnitDamaged（OnEnable 配对）
             Fighter.ResetCombatPose();      // 覆盖层(1) 的死亡姿态切回 Empty，否则会一直躺着
         }
+
+        // 让咆哮的立即退出排在通用姿态淡出之后，避免复位后仍在混合上一局的 Roar。
+        BossPhase?.ResetToInitialPhase();
 
         enabled = true;                     // 死亡时关了 EnemyController.Update
 
@@ -512,7 +520,15 @@ public class EnemyController : MonoBehaviour
             return;
         }
 
+        if (BossPhase != null && BossPhase.IsTransitioning) BossPhase.TryBeginRoar();
         stateMachine.Execute();
+
+        // 演出期间不做走位或角色分离推挤。
+        if (BossPhase != null && BossPhase.IsRoaring)
+        {
+            prevPos = transform.position;
+            return;
+        }
 
 
         // 巡逻状态下由 PatrolState 自己控制动画，跳过这里的计算

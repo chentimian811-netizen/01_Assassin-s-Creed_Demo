@@ -128,9 +128,13 @@ public class EnemyManager : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// 每帧更新 调度敌人攻击 刷新最近的锁定目标
-    /// </summary>
+    /// <summary>只有真正起手才覆盖本轮间隔。Update 在攻击状态期间暂停计时，后撤计入间隔。</summary>
+    public void SetBossRecovery(BossAttack row)
+    {
+        notAttackingTimer = row.RecoveryTime;
+    }
+
+    /// <summary>每帧调度敌人攻击，刷新最近的锁定目标。</summary>
     private void Update()
     {
         if (enemiesInRange.Count == 0) return;
@@ -181,7 +185,8 @@ public class EnemyManager : MonoBehaviour
         return enemiesInRange
             .Where(e => e != null && e.Health != null && !e.Health.IsDead)
             .OrderByDescending(e => e.CombatMovementTimer)
-            .FirstOrDefault(e => e.Target != null && e.IsInState(E_EnemyState.CombatMovement));
+            .FirstOrDefault(e => e.Target != null && e.IsInState(E_EnemyState.CombatMovement)
+                && (e.BossPhase == null || !e.BossPhase.IsTransitioning));
     }
 
     /// <summary>

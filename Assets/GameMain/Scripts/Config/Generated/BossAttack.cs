@@ -25,6 +25,8 @@ public sealed partial class BossAttack : Luban.BeanBase
         { if(!_buf["weight"].IsNumber) { throw new SerializationException(); }  Weight = _buf["weight"]; }
         { if(!_buf["min_distance"].IsNumber) { throw new SerializationException(); }  MinDistance = _buf["min_distance"]; }
         { if(!_buf["max_distance"].IsNumber) { throw new SerializationException(); }  MaxDistance = _buf["max_distance"]; }
+        { if(!_buf["strike_distance"].IsNumber) { throw new SerializationException(); }  StrikeDistance = _buf["strike_distance"]; }
+        { if(!_buf["recovery_time"].IsNumber) { throw new SerializationException(); }  RecoveryTime = _buf["recovery_time"]; }
     }
 
     public static BossAttack DeserializeBossAttack(JSONNode _buf)
@@ -56,6 +58,14 @@ public sealed partial class BossAttack : Luban.BeanBase
     /// 水平距离上限（米），必须大于等于下限
     /// </summary>
     public readonly float MaxDistance;
+    /// <summary>
+    /// 选招后走到此水平距离再起手（米）
+    /// </summary>
+    public readonly float StrikeDistance;
+    /// <summary>
+    /// 动作结束后到下一次调度的最短间隔（秒，含后撤）
+    /// </summary>
+    public readonly float RecoveryTime;
    
     public const int __ID__ = 666037301;
     public override int GetTypeId() => __ID__;
@@ -73,6 +83,8 @@ public sealed partial class BossAttack : Luban.BeanBase
         + "weight:" + Weight + ","
         + "minDistance:" + MinDistance + ","
         + "maxDistance:" + MaxDistance + ","
+        + "strikeDistance:" + StrikeDistance + ","
+        + "recoveryTime:" + RecoveryTime + ","
         + "}";
     }
 }

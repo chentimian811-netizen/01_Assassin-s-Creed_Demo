@@ -17,7 +17,20 @@ public class BossAttackSelector : MonoBehaviour
     private struct WeightedMove
     {
         public AttackData Move;
-        public int Weight;
+        public BossAttack Row;
+    }
+
+    // 角色坐标相减在边界处会多出几个浮点尾数。
+    public const float DistanceEpsilon = 0.00001f;
+
+    private static bool InRange(BossAttack row, float distance)
+    {
+        return distance >= row.MinDistance - DistanceEpsilon && distance <= row.MaxDistance + DistanceEpsilon;
+    }
+
+    public bool CanKeepMove(BossAttack row, float distance)
+    {
+        return row != null && row.PhaseIndex == m_phaseController.CurrentPhase && InRange(row, distance);
     }
 
     private void Awake()
@@ -32,7 +45,13 @@ public class BossAttackSelector : MonoBehaviour
     /// </summary>
     public bool TrySelectAttack(MeleeFighter target, out AttackData move)
     {
+        return TrySelectAttack(target, out move, out _);
+    }
+
+    public bool TrySelectAttack(MeleeFighter target, out AttackData move, out BossAttack selectedRow)
+    {
         move = null;
+        selectedRow = null;
         if (target == null) return false;
 
         if (m_fighter == null)
@@ -46,6 +65,8 @@ public class BossAttackSelector : MonoBehaviour
             Debug.LogError($"[BossAttackSelector] {name} 缺少 BossPhaseController，无法确定当前阶段", this);
             return false;
         }
+
+        if (m_phaseController.IsTransitioning) return false;
 
         int phase = m_phaseController.CurrentPhase;
         string bossId = m_phaseController.BossId;
@@ -69,7 +90,7 @@ public class BossAttackSelector : MonoBehaviour
         m_candidates.Clear();
         foreach (var row in rows)
         {
-            if (row == null || distance < row.MinDistance || distance > row.MaxDistance) continue;
+            if (row == null || !InRange(row, distance)) continue;
 
             if (row.Weight <= 0)
             {
@@ -84,28 +105,30 @@ public class BossAttackSelector : MonoBehaviour
                 continue;
             }
 
-            m_candidates.Add(new WeightedMove { Move = candidate, Weight = row.Weight });
+            m_candidates.Add(new WeightedMove { Move = candidate, Row = row });
         }
 
         // 当前距离没有候选属于正常空间状态，不报错；调用方会继续接近。
         if (m_candidates.Count == 0) return false;
 
         int totalWeight = 0;
-        foreach (var candidate in m_candidates) totalWeight += candidate.Weight;
+        foreach (var candidate in m_candidates) totalWeight += candidate.Row.Weight;
 
         int roll = Random.Range(0, totalWeight);
         int accumulated = 0;
         foreach (var candidate in m_candidates)
         {
-            accumulated += candidate.Weight;
+            accumulated += candidate.Row.Weight;
             if (roll < accumulated)
             {
+                selectedRow = candidate.Row;
                 move = candidate.Move;
                 return true;
             }
         }
 
         // 整数权重下只会因未来改动破坏不变量才走到这里；给出确定结果，不退回全表随机。
+        selectedRow = m_candidates[m_candidates.Count - 1].Row;
         move = m_candidates[m_candidates.Count - 1].Move;
         return move != null;
     }

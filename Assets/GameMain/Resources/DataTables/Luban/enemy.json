@@ -48,7 +48,7 @@
     "circling_time_max": 6,
     "keep_attacking_dead_target_seconds": 4,
     "backward_walk_speed": 1.5,
-    "distance_to_retreat": 3,
+    "distance_to_retreat": 2.2,
     "retreat_turn_speed": 500,
     "stun_time": 0.35,
     "destroy_delay": 8

@@ -18,7 +18,7 @@ public class CurrencyManager
         }
     }
 
-    private const string GOLD_KEY = "PlayerGold";
+    private static string GOLD_KEY => LevelPersistence.Prefix + "PlayerGold";
     private const int DEFAULT_GOLD = 100000;
 
     private int gold;

@@ -14,9 +14,7 @@ using UnityEngine;
 ///   这里只把「落点」换成篝火落点，绝不另写一套 —— 两条复活路径一旦分叉，
 ///   迟早会有一边漏掉某一步（最典型的是漏掉 ResetCombatPose，复活后一直保持倒地姿势）。
 ///
-/// 【尚未做（§14.3 C2 / C4 / 第 5 步）】
-///   掉魂/拾魂、篝火点亮与捷径的 PlayerPrefs 持久化。当前重生点只存在内存里，
-///   退出 Play 即丢失（重新进 Play 相当于新开局，落点回到玩家出生点）。
+/// 正式关卡按篝火 ID 恢复场景中的安全落点。
 /// </summary>
 public class CheckpointManager
 {
@@ -54,10 +52,16 @@ public class CheckpointManager
         }
     }
 
-    /// <summary>登记重生点。由 Bonfire.Interact 调用（点燃/休息都算一次登记），并立刻写盘</summary>
+    /// <summary>确认新游戏后同时重置存档和当前场景里的交互物。</summary>
     public void StartNewRun()
     {
         LevelPersistence.ClearAll();
+        var route = Object.FindObjectOfType<LevelRoute>();
+        if (route != null)
+        {
+            route.Restore();
+            EnemyManager.i?.RespawnAll();
+        }
         m_HasCheckpoint = false;
         m_BonfireId = null;
         m_Position = Vector3.zero;

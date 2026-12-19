@@ -487,6 +487,17 @@ public sealed class ACCameraRigController : MonoBehaviour
         m_Resetting = true;
     }
 
+    /// <summary>传送后丢弃旧位置推算的视角，防止重生第一步走反。</summary>
+    public void SnapAfterWarp(float yaw)
+    {
+        if (!Initialize() || m_FollowPoint == null) return;
+        m_Resetting = false;
+        m_LockTarget = null;
+        m_Yaw = yaw;
+        m_Pitch = Mathf.Clamp(m_InitialPitch, -m_MaxPitch, m_MaxPitch);
+        UpdateFrames();
+    }
+
     public void SetFollowPoint(Transform target)
     {
         m_FollowPoint = target;

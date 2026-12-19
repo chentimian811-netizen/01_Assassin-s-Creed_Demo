@@ -100,7 +100,7 @@ public class PlayerController : MonoBehaviour
         PlayerTransform.SetPositionAndRotation(position, rotation);
         CharacterController.enabled = true;
         playerMovement.ResetVerticalVelocity();
-        CameraManager.Instance?.ResetFreeLookCamera();
+        CameraManager.Instance?.SnapAfterWarp(rotation);
     }
 
     public void ResetForNewRun(Vector3 position, Quaternion rotation)
@@ -137,6 +137,7 @@ public class PlayerController : MonoBehaviour
         //    死亡时 MeleeFighter 会 CrossFade 到 layer 1 的 Melee_FallBackDeath，
         //    那一层不会自己复位；不切回去角色会一直保持倒地姿势（攻击一次才会被顶掉）。
         MeleeFighter?.ResetCombatPose();
+        if (movePlayer) CameraManager.Instance?.SnapAfterWarp(rotation);
     }
 
     /// <summary>
@@ -314,6 +315,25 @@ public class PlayerController : MonoBehaviour
         Debug.Log("当前金币" + CurrencyManager.Instance.Gold);
     }
   
+    // 所有传感器完成登记后，只显示本帧 E 键会选择的目标。
+    private string m_LastPrompt;
+
+    private void LateUpdate()
+    {
+        var target = acceptInput && !UIPauseService.IsPausedByUI ? GetNearestInteractable() : null;
+        string prompt = target?.InteractPrompt;
+        if (m_LastPrompt == prompt) return;
+        m_LastPrompt = prompt;
+        if (string.IsNullOrEmpty(prompt)) InteractionPromptForm.Hide();
+        else InteractionPromptForm.Show(prompt);
+    }
+
+    private void OnDisable()
+    {
+        if (m_LastPrompt != null) InteractionPromptForm.Hide();
+        m_LastPrompt = null;
+    }
+
     void Update()
     {
         // Shift 长按 → 疾跑（在短按翻滚判定之前就咬合）

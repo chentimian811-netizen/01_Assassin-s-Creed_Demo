@@ -99,6 +99,15 @@ public class Bonfire : MonoBehaviour, IInteractable
         string message = firstLight
             ? $"篝火已点燃：{bonfireId}（重生点已登记，敌人已重生）"
             : $"已休息：{bonfireId}（血量与耐力回满，敌人已重生）";
+        if (firstLight)
+        {
+            switch (bonfireId)
+            {
+                case "fire_a": message = "荒废教堂 · 东侧送葬室有通往地窖的暗阶"; break;
+                case "fire_b": message = "锁链大厅 · 向西穿过守卫，寻找圣印"; break;
+                case "fire_c": message = "西北祈祷室 · 向东回到中庭，北面是礼拜堂"; break;
+            }
+        }
         ToastService.Show(message);
         Debug.Log($"[Bonfire] {message}，落点 {RespawnPosition}");
     }

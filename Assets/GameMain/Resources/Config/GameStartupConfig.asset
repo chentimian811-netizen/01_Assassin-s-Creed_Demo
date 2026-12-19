@@ -13,4 +13,4 @@ MonoBehaviour:
   m_Name: GameStartupConfig
   m_EditorClassIdentifier: 
   m_SkipMainMenu: 0
-  m_DevScenePath: Assets/GameMain/Scenes/TestScene.unity
+  m_DevScenePath: Assets/GameMain/Scenes/Level01.unity

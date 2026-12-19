@@ -1,26 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// 关卡进度持久化（Phase 4 第 5 步）：篝火是否点亮、重生点在哪。
-///
-/// 【为什么集中在一个类里】
-///   `PlayerPrefs` 的 key 一旦散落在各脚本里，改一个字符就会「读不到自己上次写的」，
-///   而且重置存档得满地找。这里把 key 与读写口径收在一处，其它脚本只说业务语义
-///   （`IsBonfireLit` / `MarkBonfireLit` / `SaveCheckpoint`）。
-///
-/// 【为什么存「篝火 id + 坐标 + 朝向」而不是只存 id】
-///   单场景阶段篝火是场景物体、没有注册表；只存 id 的话下次启动还得遍历场景找 id。
-///   坐标是点篝火那一刻记下的固定值，直接读回来最省事。
-///   朝向只存 yaw：篝火都是直立摆放，俯仰/翻滚没有意义。
-///
-/// 【惯例对齐】
-///   与 `PackageLocalData`（PlayerPrefs["PackageLocalData"]）、`CurrencyManager`（PlayerPrefs["PlayerGold"]）同类：
-///   懒加载静态类 + 即时写盘，不做内存缓存表。
-///
-/// 【捷径门（C4）暂未做】
-///   需要「门 + 两侧区域」的关卡几何才能验单向打通；等场景搭好再补
-///   `IsShortcutUnlocked / MarkShortcutUnlocked` 与门的开关表现（见方案 §0.4 第 5 步记录）。
-/// </summary>
+/// <summary>单档关卡进度。正式场景按名称分区，重生位置以当前场景锚点为准。</summary>
 public static class LevelPersistence
 {
     // ——— key（改这里之前先想清楚：老存档会读不到）———
@@ -37,12 +17,25 @@ public static class LevelPersistence
         return true;
     }
 
-    private const string BonfireLitPrefix = "BonfireLit_";          // + bonfireId
-    private const string CheckpointBonfireIdKey = "Checkpoint_BonfireId";
-    private const string CheckpointPosXKey = "Checkpoint_PosX";
-    private const string CheckpointPosYKey = "Checkpoint_PosY";
-    private const string CheckpointPosZKey = "Checkpoint_PosZ";
-    private const string CheckpointYawKey = "Checkpoint_Yaw";
+    // 沙盒保留原键，正式关卡不读取沙盒的坐标、门和奖励。
+    public static string SceneName => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+    public static string Prefix => SceneName == "TestScene" ? "" : $"Level/slot_0/{SceneName}/";
+    public static int RouteFlags
+    {
+        get => PlayerPrefs.GetInt(Prefix + "route", 0);
+        set
+        {
+            PlayerPrefs.SetInt(Prefix + "route", value);
+            PlayerPrefs.Save();
+        }
+    }
+
+    private static string BonfireLitPrefix => Prefix + "BonfireLit_";
+    private static string CheckpointBonfireIdKey => Prefix + "Checkpoint_BonfireId";
+    private static string CheckpointPosXKey => Prefix + "Checkpoint_PosX";
+    private static string CheckpointPosYKey => Prefix + "Checkpoint_PosY";
+    private static string CheckpointPosZKey => Prefix + "Checkpoint_PosZ";
+    private static string CheckpointYawKey => Prefix + "Checkpoint_Yaw";
 
     /// <summary>这个篝火点亮过没有（第一次点燃后才为 true）</summary>
     public static bool IsBonfireLit(string bonfireId)
@@ -84,6 +77,20 @@ public static class LevelPersistence
             return false;
         }
 
+        if (SceneName == "Level01")
+        {
+            foreach (var fire in Object.FindObjectsOfType<Bonfire>())
+            {
+                if (fire.BonfireId != bonfireId || !IsBonfireLit(bonfireId)) continue;
+                position = fire.RespawnPosition;
+                rotation = fire.RespawnRotation;
+                return true;
+            }
+            position = Vector3.zero;
+            rotation = Quaternion.identity;
+            return false;
+        }
+
         position = new Vector3(
             PlayerPrefs.GetFloat(CheckpointPosXKey, 0f),
             PlayerPrefs.GetFloat(CheckpointPosYKey, 0f),
@@ -101,9 +108,10 @@ public static class LevelPersistence
     /// </summary>
     public static void ClearAll()
     {
-        // 目前只有一个篝火；将来多篝火时把 id 列出来删（PlayerPrefs 没有枚举 API）
-        PlayerPrefs.DeleteKey(BossKey("TestScene", "boss_01"));
-        PlayerPrefs.DeleteKey(BonfireLitPrefix + "bonfire_01");
+        PlayerPrefs.DeleteKey(BossKey(SceneName, "boss_01"));
+        PlayerPrefs.DeleteKey(Prefix + "route");
+        foreach (string id in new[] { "bonfire_01", "fire_a", "fire_b", "fire_c" })
+            PlayerPrefs.DeleteKey(BonfireLitPrefix + id);
         PlayerPrefs.DeleteKey(CheckpointBonfireIdKey);
         PlayerPrefs.DeleteKey(CheckpointPosXKey);
         PlayerPrefs.DeleteKey(CheckpointPosYKey);

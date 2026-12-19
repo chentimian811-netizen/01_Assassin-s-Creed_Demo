@@ -65,9 +65,15 @@ public class CameraManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 重置自由观察相机视角到角色背后。
-    /// 新方案只复位 Yaw（保留当前 Pitch）；没有新 Rig 时走旧 FreeLook 逻辑（Y 回 0.5、X 对齐角色）。
+    /// 传送或复活后重新定位镜头。
     /// </summary>
+    public void SnapAfterWarp(Quaternion rotation)
+    {
+        if (m_GameplayRig != null) m_GameplayRig.SnapAfterWarp(rotation.eulerAngles.y);
+        else ResetFreeLookCamera();
+    }
+
+    /// <summary>手动重置时平滑回到角色背后，保留当前俯仰角。</summary>
     public void ResetFreeLookCamera()
     {
         if (m_GameplayRig != null)

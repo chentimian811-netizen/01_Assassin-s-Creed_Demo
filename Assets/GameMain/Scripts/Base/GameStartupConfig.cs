@@ -36,14 +36,14 @@ public class GameStartupConfig : ScriptableObject
 
     [Header("开发期场景")]
     [Tooltip("开发期直达 / 返回主菜单时要加载的场景路径（GF-4 之后由主菜单与关卡路径接管）")]
-    [SerializeField] private string m_DevScenePath = ScenePaths.TestScene;
+    [SerializeField] private string m_DevScenePath = ScenePaths.MainScene;
 
     /// <summary>是否跳过主菜单直接进游戏</summary>
     public bool SkipMainMenu => m_SkipMainMenu;
 
-    /// <summary>开发期使用的场景路径（空值时回落到 TestScene）</summary>
+    /// <summary>开发期使用的场景路径（空值时回落到 Level01）</summary>
     public string DevScenePath =>
-        string.IsNullOrEmpty(m_DevScenePath) ? ScenePaths.TestScene : m_DevScenePath;
+        string.IsNullOrEmpty(m_DevScenePath) ? ScenePaths.MainScene : m_DevScenePath;
 
     /// <summary>全局唯一入口：第一次访问时自动加载</summary>
     public static GameStartupConfig Instance

@@ -64,7 +64,9 @@ public class SoulsDropSystem : MonoBehaviour
             return;
         }
 
-        Vector3 dropPosition = ResolveDropPosition(player.transform.position);
+        var route = FindObjectOfType<LevelRoute>();
+        Vector3 origin = player.transform.position;
+        Vector3 dropPosition = ResolveDropPosition(route != null ? route.DropOrigin(origin) : origin);
         var room = FindObjectOfType<BossEncounterController>();
         if (room != null) dropPosition = room.SafeDrop(dropPosition);
 

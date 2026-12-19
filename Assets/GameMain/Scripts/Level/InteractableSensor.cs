@@ -35,7 +35,6 @@ public class InteractableSensor : MonoBehaviour
     private IInteractable m_Target;
     private PlayerController m_Player;
     private bool m_InRange;
-    private string m_LastPrompt;
 
     /// <summary>判定中心（世界坐标）</summary>
     public Vector3 Center => transform.TransformPoint(m_Center);
@@ -69,19 +68,6 @@ public class InteractableSensor : MonoBehaviour
             if (inRange) m_Player.RegisterInteractable(m_Target);
             else m_Player.UnregisterInteractable(m_Target);
         }
-
-        // 2) 提示随状态变化（点燃篝火 / 打开捷径门后文案与可用性都会变）。
-        //    模态界面（死亡 / 暂停 / 背包）开着时也要收起：提示条在 Top 组（depth 3），
-        //    不收起会直接盖在死亡界面（Popup，depth 2）上面。
-        string prompt = inRange && !UIPauseService.IsPausedByUI && m_Target.CanInteract
-            ? m_Target.InteractPrompt
-            : null;
-
-        if (prompt == m_LastPrompt) return;
-
-        m_LastPrompt = prompt;
-        if (string.IsNullOrEmpty(prompt)) InteractionPromptForm.Hide();
-        else InteractionPromptForm.Show(prompt);
     }
 
     private void OnDisable()
@@ -92,8 +78,6 @@ public class InteractableSensor : MonoBehaviour
 
         m_Player = null;
         m_InRange = false;
-        m_LastPrompt = null;
-        InteractionPromptForm.Hide();
     }
 
     private static PlayerController FindPlayer()

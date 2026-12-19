@@ -183,14 +183,14 @@ public class MainMenuForm : UIFormLogic
     private void SetConfirming(bool confirm)
     {
         m_confirming = confirm;
-        int reward = LevelPersistence.BossReward(LevelPersistence.BossKey("TestScene", "boss_01"));
-        bool hasRun = reward > 0 || CheckpointManager.Instance.HasCheckpoint;
+        int reward = LevelPersistence.BossReward(LevelPersistence.BossKey(LevelPersistence.SceneName, "boss_01"));
+        bool hasRun = LevelPersistence.RouteFlags != 0 || reward > 0 || CheckpointManager.Instance.HasCheckpoint;
         startGameBtn.GetComponentInChildren<Text>().text = confirm ? "取消" : hasRun ? "继续游戏" : "开始游戏";
         m_newGame.GetComponentInChildren<Text>().text = confirm ? "确认重开" : "新游戏";
         settingsBtn.gameObject.SetActive(!confirm);
         quitGameBtn.gameObject.SetActive(!confirm);
         m_runInfo.text = confirm
-            ? "重开将重置篝火、失冠骑士、魂余额和地面掉魂，保留装备与背包。"
+            ? "重开将重置篝火、圣印、捷径、失冠骑士、魂余额和地面掉魂，保留装备与背包。"
             : reward > 0 ? $"失冠骑士已击败    ·    已领取 {reward:N0} 魂" : string.Empty;
     }
 
